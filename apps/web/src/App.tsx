@@ -1,4 +1,4 @@
-import type { ItemListing, ItemOrigin, MissingDetail, SearchHit } from "@ferret/shared";
+import type { ItemListing, ItemOrigin, ItemsBulkResult, MissingDetail, SearchHit } from "@ferret/shared";
 import { AlreadyOnServers } from "./ReadingServers";
 import { NewVersion } from "./NewVersion";
 import { LanguageChoice } from "./Language";
@@ -53,6 +53,7 @@ import { type AddContext, AddButton, AddFab, BarAccount, DesktopLinks, Household
 import { SearchBox, useSearchDocuments, useSearchHotkeys, useSearchText } from "./Search";
 import { Everything, Pager } from "./Everything";
 import { FolderRow } from "./Folder";
+import { BulkBar, BulkResult, SelectAllRow, SelectButton, toggled } from "./BulkEdit";
 import { ItemRow } from "./ItemRow";
 import { navigateTo } from "./lib/navigate";
 import { HOUSEHOLD_NAME_MAX, NewHouseholdDialog, createHousehold } from "./NewHousehold";
@@ -1147,6 +1148,20 @@ export function Home({ householdName, householdId, view }: { householdName: stri
     enabled: Boolean(query) && withDocuments && !locationId && !categoryId && !tag && !missing && !origin,
   });
   const foundFiles = (query && fileMatches.data?.data) || [];
+  // Choosing several of a search's results to change together, as in Everything. Another search starts over.
+  const [picking, setPicking] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkResult, setBulkResult] = useState<ItemsBulkResult | null>(null);
+  const searchKey = JSON.stringify([view, query]);
+  useEffect(() => {
+    setPicking(false);
+    setSelected(new Set());
+    setBulkResult(null);
+  }, [searchKey]);
+  const found = (query && items.data?.data) || [];
+  // Only what's on screen: a result can go when the possible matches are checked, or manuals are switched off.
+  const ticked = found.filter((i) => selected.has(i.id)).map((i) => i.id);
+  const choosing = picking && canEdit && found.length > 0;
   const stillChecking = checking && !checked.data && !checked.isError;
   const property = view.name === "property" ? places.data?.properties.find((p) => p.id === view.id) : undefined;
   // New things go where you're looking.
@@ -1436,6 +1451,15 @@ export function Home({ householdName, householdId, view }: { householdName: stri
                       <Trans>Search everywhere</Trans>
                     </a>
                   )}
+                  {canEdit && found.length > 0 && (
+                    <SelectButton
+                      picking={picking}
+                      onToggle={() => {
+                        setSelected(new Set());
+                        setPicking(!picking);
+                      }}
+                    />
+                  )}
                 </span>
               </div>
             )}
@@ -1468,6 +1492,19 @@ export function Home({ householdName, householdId, view }: { householdName: stri
             {view.name === "place" && !query && place && place.node.children.length > 0 && (
               <h2 className="font-semibold text-base-content"><Trans>Things kept here</Trans></h2>
             )}
+            {choosing && ticked.length > 0 && (
+              <BulkBar
+                householdId={householdId}
+                ids={ticked}
+                rows={found}
+                onClear={() => setSelected(new Set())}
+                onDone={(r) => {
+                  setSelected(new Set());
+                  setBulkResult(r);
+                }}
+              />
+            )}
+            {query && bulkResult && <BulkResult result={bulkResult} onDismiss={() => setBulkResult(null)} />}
             <div ref={results}>
             {stillChecking && (
               <p className="mb-2 flex items-center gap-2 text-sm text-base-content/70" role="status">
@@ -1479,11 +1516,13 @@ export function Home({ householdName, householdId, view }: { householdName: stri
               {!query && items.data?.folded?.map((g) => (
                 <FolderRow key={g.categoryId} folder={g} onOpen={() => navigateTo(categoryHref(g.categoryId))} />
               ))}
+              {choosing && <SelectAllRow rows={found} selected={selected} onSelect={setSelected} />}
               {items.data?.data.map((item) => (
                 <ItemRow
                   key={item.id}
                   item={item}
                   hit={items.data?.hits?.[item.id]}
+                  select={choosing ? { on: selected.has(item.id), onToggle: () => setSelected(toggled(selected, item.id)) } : undefined}
                   // Show where below what's obvious: the place being looked at, or the only property.
                   placeFrom={place?.node.path ?? (places.data?.properties.length === 1 ? places.data.properties[0]!.name : undefined)}
                 />

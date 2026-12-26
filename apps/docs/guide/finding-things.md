@@ -24,6 +24,9 @@ so in a shop full of them a word can still bring up every tool whose manual says
 **Include manuals & receipts** above the results to match only the things themselves (their names, details, notes and
 photos). This device remembers the choice.
 
+To move, tag, file or delete several results together, tap **Select** above them
+([Changing many things at once](#changing-many-things-at-once)).
+
 Searching from a room, a category or a tag looks only in there — **Search everywhere** under the box widens it.
 
 Documents and photos of a property, a room or a maintenance task — the inspection report, the insurance policy — show
@@ -156,8 +159,9 @@ inside it can still fold. Each device remembers the choice, and searches are nev
 
 ### Changing many things at once
 
-Tick the things in the table (the box in the heading ticks the whole page). On a phone, or in the list, tap
-**Select** at the top, then tap each thing (or **Select all** for the page) — **Done** when you've finished. Then:
+In **Everything**, tick the things in the table (the box in the heading ticks the whole page). On a phone, in the
+list, or in **search results** — all your HDMI cables, say — tap **Select** at the top, then tap each thing (or
+**Select all** for the page) — **Done** when you've finished. Another search starts with nothing ticked. Then:
 
 - **Move** — to another place. Things in a box come out of it; a box takes its contents along.
 - **Category** — give them all one category.
