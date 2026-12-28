@@ -5,6 +5,8 @@
  * can't drift; test/openapi.test.ts fails if a route is added without an entry.
  */
 import {
+  contentsOrder,
+  placesOrder,
   collectibleKinds,
   collectibleSearch,
   collectibleKeyInput,
@@ -248,6 +250,7 @@ export const OPERATIONS: Operation[] = [
     returns: "{ data: AttentionItem[] }",
   },
   { method: "get", path: "/summary", tag: "Items", summary: "A household at a glance, for home dashboards (Heimdall, Homepage…): things, their value, what needs attention, what to buy — counts only", returns: "HouseholdSummary" },
+  { method: "put", path: "/items/{id}/contents-order", tag: "Items", summary: "Arrange what's directly in a box, first to last: the order it's then listed in, for guests too (empty: last changed first again)", body: contentsOrder, writes: true, returns: "{ itemIds: string[] }" },
   { method: "post", path: "/items/{id}/viewed", status: 204, tag: "Items", summary: "Say the signed-in person opened a thing (their own Recently viewed; changes nothing of the household's)" },
   { method: "get", path: "/recently-viewed", tag: "Items", summary: "What the signed-in person opened lately, newest first", query: z.object({ limit: z.coerce.number().int().min(1).max(12).optional() }), returns: "{ data: ThingCard[] }" },
   { method: "get", path: "/dashboard-layout", tag: "Items", summary: "The signed-in person's dashboard: sections in order, and the ones they hid", returns: "DashboardLayout" },
@@ -350,6 +353,7 @@ export const OPERATIONS: Operation[] = [
   { method: "get", path: "/properties", tag: "Places", summary: "Properties", returns: "{ data: Property[] }" },
   { method: "post", path: "/properties", status: 201, tag: "Places", summary: "Add a property", body: propertyInput, writes: true },
   { method: "patch", path: "/properties/{id}", tag: "Places", summary: "Change a property", body: propertyPatch, writes: true },
+  { method: "put", path: "/properties/{id}/places-order", tag: "Places", summary: "Arrange a property's rooms, first to last: the order they're then listed in everywhere (empty: by name again)", body: placesOrder, writes: true, returns: "{ locationIds: string[] }" },
   { method: "delete", path: "/properties/{id}", tag: "Places", summary: "Remove an empty property", description: "409 while anything is kept in it.", writes: true },
   {
     method: "get",
@@ -363,6 +367,8 @@ export const OPERATIONS: Operation[] = [
   { method: "get", path: "/locations/tree", tag: "Places", summary: "Properties with their locations as a tree, counts and values", returns: "PlacesTree" },
   { method: "post", path: "/locations", status: 201, tag: "Places", summary: "Add a location", body: locationInput, writes: true },
   { method: "patch", path: "/locations/{id}", tag: "Places", summary: "Rename or move a location", body: locationPatch, writes: true },
+  { method: "put", path: "/locations/{id}/places-order", tag: "Places", summary: "Arrange the places directly in a location (a cabinet's shelves), first to last (empty: by name again)", body: placesOrder, writes: true, returns: "{ locationIds: string[] }" },
+  { method: "put", path: "/locations/{id}/contents-order", tag: "Places", summary: "Arrange the boxes and things kept right in a location, first to last (empty: last changed first again)", body: contentsOrder, writes: true, returns: "{ itemIds: string[] }" },
   { method: "delete", path: "/locations/{id}", tag: "Places", summary: "Remove an empty location", description: "409 while anything is kept inside.", writes: true },
 
   // ── Categories and tags ────────────────────────────────────────────────────

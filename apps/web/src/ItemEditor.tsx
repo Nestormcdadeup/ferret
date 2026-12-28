@@ -208,6 +208,7 @@ export function ItemEditor({
       ...(box ? { containerItemId: box.id } : { containerItemId: null, locationId: text("locationId") }),
       isContainer: isBox,
       favorite: f.get("favorite") === "on",
+      guestNote: text("guestNote"),
       hiddenFromGuests: f.get("hiddenFromGuests") === "on",
       categoryId,
       templateId,
@@ -409,6 +410,15 @@ export function ItemEditor({
               <Trans>Notes</Trans>
             </label>
             <textarea id="item-notes" name="notes" className="textarea" rows={3} defaultValue={copy ? "" : (item.notes ?? "")} maxLength={10000} />
+          </div>
+          <div>
+            <label className="label-text" htmlFor="item-guest-note">
+              <Trans>Note for guests</Trans>
+            </label>
+            <textarea id="item-guest-note" name="guestNote" className="textarea" rows={2} defaultValue={copy ? "" : (item.guestNote ?? "")} maxLength={500} aria-describedby="item-guest-note-help" />
+            <p id="item-guest-note-help" className="mt-1 text-sm text-base-content/70">
+              <Trans>Anyone who opens a guest link to this can read it. They never see your notes above.</Trans>
+            </p>
           </div>
           <div>
             <LinksInput value={links} onChange={setLinks} />

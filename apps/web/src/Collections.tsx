@@ -252,7 +252,7 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
                 {pct !== null && <Stat label={t`Complete`} value={`${pct}%`} />}
               </dl>
               {pct !== null && <Completion percent={pct} className="h-2" />}
-              <GuestLine householdId={householdId} target={{ collectionId: id }} name={c.name} holds />
+              <GuestLine householdId={householdId} target={{ collectionId: id }} name={c.name} />
             </div>
           </section>
         )}

@@ -178,11 +178,18 @@ export async function deleteProperty(v: Caller, id: string) {
 export async function listLocations(v: Caller, propertyId?: string) {
   const where: SQL[] = [eq(location.householdId, v.householdId), isNull(location.deletedAt)];
   if (propertyId) where.push(eq(location.propertyId, propertyId));
-  return v.db
+  const rows = await v.db
     .select()
     .from(location)
-    .where(and(...where))
-    .orderBy(location.name);
+    .where(and(...where));
+  return rows.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true, sensitivity: "base" })); // Shelf 2 before Shelf 10
+}
+
+/** In the order someone put them in; the ones it doesn't name come after, as they were. */
+export function inOrder<T extends { id: string }>(rows: T[], order: string[] | null | undefined): T[] {
+  if (!order?.length) return rows;
+  const at = new Map(order.map((id, i) => [id, i]));
+  return [...rows].sort((a, b) => (at.get(a.id) ?? order.length) - (at.get(b.id) ?? order.length));
 }
 
 export async function createLocation(v: Caller, input: LocationInput) {
@@ -283,25 +290,28 @@ export async function locationTree(v: Caller): Promise<PlacesTree> {
   ]);
   const itemsAt = new Map(counts.map((r) => [r.locationId, r.n]));
   const valueAt = new Map(counts.map((r) => [r.locationId, Number(r.cents)]));
-  const build = (propertyId: string, parentId: string | null, prefix: string): LocationNode[] =>
-    locations
-      .filter((l) => l.propertyId === propertyId && (l.parentId ?? null) === parentId)
-      .map((l) => {
-        const path = `${prefix} › ${l.name}`;
-        const children = build(propertyId, l.id, path);
-        const itemCount = itemsAt.get(l.id) ?? 0;
-        const valueCents = valueAt.get(l.id) ?? 0;
-        return {
-          id: l.id,
-          name: l.name,
-          path,
-          itemCount,
-          valueCents,
-          totalCount: children.reduce((n, c) => n + c.totalCount, itemCount),
-          totalValueCents: children.reduce((n, c) => n + c.totalValueCents, valueCents),
-          children,
-        };
-      });
+  const build = (propertyId: string, parentId: string | null, prefix: string, order: string[] | null): LocationNode[] =>
+    inOrder(
+      locations.filter((l) => l.propertyId === propertyId && (l.parentId ?? null) === parentId),
+      order,
+    ).map((l) => {
+      const path = `${prefix} › ${l.name}`;
+      const children = build(propertyId, l.id, path, l.placesOrder);
+      const itemCount = itemsAt.get(l.id) ?? 0;
+      const valueCents = valueAt.get(l.id) ?? 0;
+      return {
+        id: l.id,
+        name: l.name,
+        path,
+        itemCount,
+        valueCents,
+        totalCount: children.reduce((n, c) => n + c.totalCount, itemCount),
+        totalValueCents: children.reduce((n, c) => n + c.totalValueCents, valueCents),
+        children,
+        ...(l.placesOrder && { placesArranged: true as const }),
+        ...(l.contentsOrder && { thingsArranged: true as const }),
+      };
+    });
   return {
     properties: properties.map((p) => ({
       id: p.id,
@@ -317,7 +327,8 @@ export async function locationTree(v: Caller): Promise<PlacesTree> {
         valueCents: p.valueCents,
         notes: p.notes,
       },
-      locations: build(p.id, null, p.name),
+      locations: build(p.id, null, p.name, p.placesOrder),
+      ...(p.placesOrder && { placesArranged: true as const }),
     })),
     unplacedItems: itemsAt.get(null) ?? 0,
     maps: Boolean(v.deps.maps),
@@ -497,6 +508,8 @@ export async function listItems(
     offset: number;
     sort?: keyof typeof SORTS;
     dir?: "asc" | "desc";
+    /** Listing this place: what's kept right there comes in its order. */
+    inPlace?: string;
     /** Fold big categories into one row each — not this one (the category being filtered by). */
     fold?: { except?: string };
   },
@@ -505,6 +518,14 @@ export async function listItems(
   const by = SORTS[page.sort ?? "updated"];
   // Things with no value or date sort last either way; ties by name.
   const order = page.dir === "asc" ? [sql`${by} is null`, asc(by), asc(item.name)] : [sql`${by} is null`, desc(by), asc(item.name)];
+  // What's in a box or a place, in the order someone put it in, unless another was asked for; anything else comes after.
+  if (!page.sort && (filter.containerItemId || page.inPlace)) {
+    const [holder] = filter.containerItemId
+      ? await v.db.select({ order: item.contentsOrder }).from(item).where(and(eq(item.id, filter.containerItemId), itemScope(v, { gone: "include" })))
+      : await v.db.select({ order: location.contentsOrder }).from(location).where(locationIn(v, page.inPlace!));
+    const at = sql`nullif(instr(${(holder?.order ?? []).join(",")}, ${item.id}), 0)`;
+    if (holder?.order?.length) order.unshift(sql`${at} is null`, asc(at));
+  }
   const totalsOf = (where: SQL | undefined) =>
     v.db
       .select({
@@ -858,7 +879,7 @@ async function placement(
 export const MAX_BOX_DEPTH = 20;
 
 /** The boxes a box sits in, nearest first — any of the household's, gone or not. Stops on a cycle. */
-async function boxesAbove(v: Caller, boxId: string) {
+export async function boxesAbove(v: Caller, boxId: string) {
   const ids: string[] = [];
   const seen = new Set([boxId]);
   let id: string | null = boxId;
@@ -1159,10 +1180,55 @@ async function describeChanges(
   }
   if (JSON.stringify(was.links ?? []) !== JSON.stringify(now.links ?? [])) out.push("links edited");
   if (JSON.stringify(was.customFields ?? {}) !== JSON.stringify(now.customFields ?? {})) out.push("details edited");
+  if ((was.guestNote ?? "") !== (now.guestNote ?? "")) out.push("note for guests edited");
   if (was.hiddenFromGuests !== now.hiddenFromGuests) out.push(now.hiddenFromGuests ? "hidden from guests" : "no longer hidden from guests");
   if (was.favorite !== now.favorite) out.push(now.favorite ? "marked a favourite" : "no longer a favourite");
   const text = moved && !out.length ? `Moved ${now.name}: ${moved}` : moved ? `Moved ${now.name}: ${moved}; ${out.join("; ")}` : out.length ? `${now.name}: ${out.join("; ")}` : `Updated ${now.name}`;
   return text.length > 500 ? `${text.slice(0, 499)}…` : text;
+}
+
+/** Of the ids asked for, the ones really there, once each: one moved away meanwhile isn't an error. Null: no order. */
+const orderOf = (asked: string[], there: { id: string }[]) => {
+  const order = [...new Set(asked)].filter((id) => there.some((r) => r.id === id));
+  return order.length ? order : null;
+};
+const sameOrder = (a: string[] | null, b: string[] | null) => (a ?? []).join() === (b ?? []).join();
+
+/** Arrange what's directly in a box or a place: a cabinet's drawers, a shelf's boxes. Empty: not arranged any more. */
+export async function arrangeContents(v: Caller, holder: { boxId: string } | { locationId: string }, itemIds: string[]) {
+  const inBox = "boxId" in holder;
+  const [at] = inBox
+    ? await v.db.select({ name: item.name, was: item.contentsOrder }).from(item).where(and(eq(item.id, holder.boxId), eq(item.isContainer, true), itemScope(v)))
+    : await v.db.select({ name: location.name, was: location.contentsOrder }).from(location).where(locationIn(v, holder.locationId));
+  if (!at) throw notFound(inBox ? "Box" : "Location");
+  const there = await v.db
+    .select({ id: item.id })
+    .from(item)
+    .where(and(itemScope(v), ...(inBox ? [eq(item.containerItemId, holder.boxId)] : [eq(item.locationId, holder.locationId), isNull(item.containerItemId)])));
+  const order = orderOf(itemIds, there);
+  if (!sameOrder(order, at.was)) {
+    if (inBox) await v.db.update(item).set({ contentsOrder: order }).where(and(eq(item.id, holder.boxId), itemScope(v)));
+    else await v.db.update(location).set({ contentsOrder: order }).where(locationIn(v, holder.locationId));
+    await logActivity(v, inBox ? "item.update" : "location.update", inBox ? holder.boxId : holder.locationId, order ? `Arranged what's in ${at.name}` : `${at.name}: what's inside is no longer in an order of its own`);
+  }
+  return { itemIds: order ?? [] };
+}
+
+/** Arrange the places directly in a property or a place: a cabinet's shelves, top to bottom. Empty: by name again. */
+export async function arrangePlaces(v: Caller, holder: { propertyId: string } | { locationId: string }, locationIds: string[]) {
+  const inProperty = "propertyId" in holder;
+  const [at] = inProperty
+    ? await v.db.select({ name: property.name, was: property.placesOrder }).from(property).where(propertyIn(v, holder.propertyId))
+    : await v.db.select({ name: location.name, was: location.placesOrder }).from(location).where(locationIn(v, holder.locationId));
+  if (!at) throw notFound(inProperty ? "Property" : "Location");
+  const there = (await listLocations(v)).filter((l) => (inProperty ? l.propertyId === holder.propertyId && !l.parentId : l.parentId === holder.locationId));
+  const order = orderOf(locationIds, there);
+  if (!sameOrder(order, at.was)) {
+    if (inProperty) await v.db.update(property).set({ placesOrder: order }).where(propertyIn(v, holder.propertyId));
+    else await v.db.update(location).set({ placesOrder: order }).where(locationIn(v, holder.locationId));
+    await logActivity(v, inProperty ? "property.update" : "location.update", inProperty ? holder.propertyId : holder.locationId, order ? `Arranged the places in ${at.name}` : `${at.name}: its places are by name again`);
+  }
+  return { locationIds: order ?? [] };
 }
 
 export async function deleteItem(v: Caller, id: string) {

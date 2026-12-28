@@ -7,7 +7,7 @@
 import type { Attachment, FileHit, FileOwnerQuery } from "@ferret/shared";
 import { MAINTENANCE_HREF, placeHref, propertyHref } from "./lib/route";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ChangeEvent, useRef, useState } from "react";
+import { type ChangeEvent, type RefObject, useRef, useState } from "react";
 import { api } from "./lib/api";
 import { useCanEdit } from "./lib/auth";
 import { PhotoViewer } from "./PhotoViewer";
@@ -26,6 +26,7 @@ export function FilesSection({
   emptyLabel,
   only,
   className = "",
+  picker: given,
 }: {
   of: FileOwnerQuery;
   householdId: string;
@@ -34,12 +35,15 @@ export function FilesSection({
   /** Show only some of them (a task's own files, not its done records'). */
   only?: (f: Attachment) => boolean;
   className?: string;
+  /** Opened from elsewhere (a place's ⋯ menu): with none yet, there's no button for it here. */
+  picker?: RefObject<HTMLInputElement | null>;
 }) {
   const qc = useQueryClient();
   const canEdit = useCanEdit(householdId);
   const key = filesKey(householdId, of);
   const files = useQuery({ queryKey: key, queryFn: () => api.listFiles(of) });
-  const picker = useRef<HTMLInputElement>(null);
+  const own = useRef<HTMLInputElement>(null);
+  const picker = given ?? own;
   const [viewing, setViewing] = useState<number | null>(null);
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: ["attachments", householdId] })]);
   const add = useMutation({
@@ -87,11 +91,13 @@ export function FilesSection({
   if (!list.length) {
     if (!canEdit) return null;
     return (
-      <div className={`flex flex-col items-start gap-2 ${className}`}>
-        <button type="button" className="btn btn-soft btn-secondary btn-sm" onClick={pick} disabled={add.isPending}>
-          <span className="icon-[tabler--files] size-4" />
-          {emptyLabel ?? t`Add a document or photo`}
-        </button>
+      <div className={`flex flex-col items-start gap-2 ${given && !add.isPending && !add.isError ? "hidden" : ""} ${className}`}>
+        {!given && (
+          <button type="button" className="btn btn-soft btn-secondary btn-sm" onClick={pick} disabled={add.isPending}>
+            <span className="icon-[tabler--files] size-4" />
+            {emptyLabel ?? t`Add a document or photo`}
+          </button>
+        )}
         {input}
         {status}
       </div>

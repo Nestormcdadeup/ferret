@@ -31,12 +31,13 @@ import { Outlet, useParams, useSearch } from "@tanstack/react-router";
 import { Breadcrumbs, PlaceTiles, PropertyCards, PropertyHeader } from "./Browse";
 import { FileMatches, FilesSection, filesKey } from "./Files";
 import { Greeting, MISSING_LABELS, OverviewSections, QuickActions, RecentlyViewed } from "./Overview";
-import { ReviewRoomLink } from "./Tracking";
+import { RoomReviewed } from "./Tracking";
 import { TagKitButton } from "./Kits";
 import { CategoryTiles, categoryIcon, flattenCategories, useCategories } from "./Catalog";
 import { useAccountLanguage } from "./Language";
 import { LabelBadge } from "./Boxes";
 import { GuestLine } from "./GuestLinks";
+import { PlaceMenu } from "./PlaceMenu";
 import { AlreadyInFerret, MoveHereButton } from "./MoveHere";
 import { AttentionBell } from "./AttentionBell";
 import { AddFromPhotos } from "./PhotoAdd";
@@ -57,6 +58,7 @@ import { SearchBox, useSearchDocuments, useSearchHotkeys, useSearchText } from "
 import { Everything, Pager } from "./Everything";
 import { FolderRow } from "./Folder";
 import { BulkBar, BulkResult, SelectAllRow, SelectButton, toggled } from "./BulkEdit";
+import { Arrange, ArrangeButton } from "./Arrange";
 import { LabelGuest } from "./Guest";
 import { ItemRow } from "./ItemRow";
 import { navigateTo } from "./lib/navigate";
@@ -66,6 +68,22 @@ import { money, rememberedCurrency, toCents, showAmountsIn } from "./lib/money";
 import { t, ph, plural, msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
+
+/** What's kept right in a place, to put in order: its boxes and loose things, but not what's in the boxes or on its shelves. */
+function ArrangePlace({ locationId, householdId, arranged, onDone, onCancel }: { locationId: string; householdId: string; arranged: boolean; onDone: () => Promise<void>; onCancel: () => void }) {
+  const all = useQuery({ queryKey: ["items", householdId, "arrange", locationId], queryFn: () => api.listItems("", { locationId, topLevel: true, limit: 200 }), gcTime: 0 });
+  if (all.isError) return <div className="alert alert-soft alert-error">{all.error.message}</div>;
+  if (!all.data) return <span className="loading loading-spinner text-primary mx-auto my-6" />;
+  return (
+    <Arrange
+      things={all.data.data.filter((it) => it.locationId === locationId).map((it) => ({ id: it.id, name: it.name, icon: it.isContainer ? "icon-[tabler--package]" : "icon-[tabler--box]" }))}
+      save={(ids) => api.arrangeContents({ locationId }, ids)}
+      undo={arranged ? t`Latest changes first again` : null}
+      onDone={onDone}
+      onCancel={onCancel}
+    />
+  );
+}
 
 /** The root: a splash on the first load, then the route's screen (router.tsx). */
 export function App() {
@@ -1116,6 +1134,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
   // Clearing is immediate: back to the view, not 300 ms of the old results.
   const query = !search.trim() ? "" : now !== null && now === search.trim() ? now : paused;
   const results = useRef<HTMLDivElement>(null);
+  const placeFiles = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
   const places = usePlaces(householdId);
   const canEdit = useCanEdit(householdId);
@@ -1182,6 +1201,10 @@ export function Home({ householdName, householdId, view }: { householdName: stri
       qc.invalidateQueries({ queryKey: ["overview", householdId] }),
     ]);
   const create = useMutation({ mutationFn: api.createItem, onSuccess: invalidate });
+  // The boxes and things kept right in this place (not on its shelves), put in order.
+  const [arranging, setArranging] = useState(false);
+  useEffect(() => setArranging(false), [pageKey]);
+  const canArrange = canEdit && Boolean(place) && (items.data?.data ?? []).filter((it) => it.locationId === place!.node.id).length > 1;
   const [adding, setAdding] = useState(false);
   // What's typed in a place's Add line: things already in Ferret by that name show under it (AlreadyInFerret).
   const [typed, setTyped] = useState("");
@@ -1300,7 +1323,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
             <>
               <PropertyHeader property={property} canEdit={canEdit} maps={Boolean(places.data?.maps)} />
               {property.locations.length ? (
-                <PlaceTiles nodes={property.locations} title={t`Rooms`} />
+                <PlaceTiles key={property.id} nodes={property.locations} title={t`Rooms`} holder={{ propertyId: property.id }} arranged={Boolean(property.placesArranged)} canEdit={canEdit} onArranged={invalidate} />
               ) : (
                 <p className="text-sm text-base-content/70">
                   <Trans>No rooms yet.</Trans>{canEdit && <> <Trans>Add them under <a className="link link-primary" href={PLACES_HREF}>Places</a></Trans>.</>}
@@ -1321,25 +1344,35 @@ export function Home({ householdName, householdId, view }: { householdName: stri
               tree={places.data}
               locationId={view.locationId}
               beside={
-                place && (
+                <>
                   <LabelBadge
                     target={{ locationId: view.locationId }}
                     code={labels.data?.data.find((l) => l.location?.id === view.locationId)?.code ?? null}
                     name={place.node.name}
                     householdId={householdId}
                   />
-                )
+                  {canEdit && <PlaceMenu key={view.locationId} tree={places.data} node={place.node} property={place.property} householdId={householdId} onAddFile={() => placeFiles.current?.click()} />}
+                </>
               }
             />
-            {/* "Review this room" — and when it last was (Tracking.tsx). */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               {canEdit && <MoveHereButton target={{ locationId: view.locationId, name: place.node.name }} />}
-              <ReviewRoomLink locationId={view.locationId} householdId={householdId} />
+              <RoomReviewed locationId={view.locationId} householdId={householdId} />
             </div>
-            <GuestLine key={`guests-${view.locationId}`} householdId={householdId} target={{ locationId: view.locationId }} name={place.node.name} holds />
-            {place && place.node.children.length > 0 && <PlaceTiles nodes={place.node.children} title={t`Inside ${ph({ name: place.node.name })}`} />}
+            <GuestLine key={`guests-${view.locationId}`} householdId={householdId} target={{ locationId: view.locationId }} name={place.node.name} />
+            {place && place.node.children.length > 0 && (
+              <PlaceTiles
+                key={`places-${view.locationId}`}
+                nodes={place.node.children}
+                title={t`Inside ${ph({ name: place.node.name })}`}
+                holder={{ locationId: view.locationId }}
+                arranged={Boolean(place.node.placesArranged)}
+                canEdit={canEdit}
+                onArranged={invalidate}
+              />
+            )}
             {/* The room's own: an inspection report, before/after photos of work done in it… */}
-            <FilesSection key={view.locationId} of={{ locationId: view.locationId }} householdId={householdId} title={t`Documents & photos`} />
+            <FilesSection key={view.locationId} of={{ locationId: view.locationId }} householdId={householdId} title={t`Documents & photos`} picker={canEdit ? placeFiles : undefined} />
           </>
         )}
 
@@ -1503,8 +1536,14 @@ export function Home({ householdName, householdId, view }: { householdName: stri
 
             {items.isError && <div className="alert alert-soft alert-error">{items.error.message}</div>}
 
-            {view.name === "place" && !query && place && place.node.children.length > 0 && (
-              <h2 className="font-semibold text-base-content"><Trans>Things kept here</Trans></h2>
+            {view.name === "place" && !query && place && (place.node.children.length > 0 || canArrange) && (
+              <div className="flex min-h-9 items-center gap-2">
+                <h2 className="min-w-0 flex-1 font-semibold text-base-content"><Trans>Things kept here</Trans></h2>
+                {canArrange && !arranging && <ArrangeButton onClick={() => setArranging(true)} />}
+              </div>
+            )}
+            {arranging && !query && place && (
+              <ArrangePlace locationId={place.node.id} householdId={householdId} arranged={Boolean(place.node.thingsArranged)} onDone={async () => (await invalidate(), setArranging(false))} onCancel={() => setArranging(false)} />
             )}
             {choosing && ticked.length > 0 && (
               <BulkBar
@@ -1519,7 +1558,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
               />
             )}
             {query && bulkResult && <BulkResult result={bulkResult} onDismiss={() => setBulkResult(null)} />}
-            <div ref={results}>
+            <div ref={results} hidden={arranging && !query}>
             {stillChecking && (
               <p className="mb-2 flex items-center gap-2 text-sm text-base-content/70" role="status">
                 <span className="loading loading-spinner loading-xs" />

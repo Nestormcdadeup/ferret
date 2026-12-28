@@ -566,6 +566,12 @@ export const api = {
     request<void>(`/items/${itemId}/parts/dismiss`, { method: "POST", body: JSON.stringify({ attachmentId, partNumber }) }),
   findInItem: (itemId: string, q: string) => request<ItemFindResult>(`/items/${itemId}/find?q=${encodeURIComponent(q)}`),
   askItem: (itemId: string, question: string) => request<AskAnswer>(`/items/${itemId}/ask`, { method: "POST", body: JSON.stringify({ question }) }),
+  /** The order of what's directly in a box or a place, first to last; empty: not arranged any more. */
+  arrangeContents: (holder: { boxId: string } | { locationId: string }, itemIds: string[]) =>
+    request<{ itemIds: string[] }>(`${"boxId" in holder ? `/items/${holder.boxId}` : `/locations/${holder.locationId}`}/contents-order`, { method: "PUT", body: JSON.stringify({ itemIds }) }),
+  /** The order of the places directly in a property or a place; empty: by name again. */
+  arrangePlaces: (holder: { propertyId: string } | { locationId: string }, locationIds: string[]) =>
+    request<{ locationIds: string[] }>(`${"propertyId" in holder ? `/properties/${holder.propertyId}` : `/locations/${holder.locationId}`}/places-order`, { method: "PUT", body: JSON.stringify({ locationIds }) }),
   listItems: (
     q?: string,
     filter: {

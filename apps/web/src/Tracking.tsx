@@ -534,16 +534,20 @@ function MoveDialog(props: { item: ItemListing; householdId: string; busy: boole
   );
 }
 
-/** On a room's page: "Review this room" and when it last was. */
-export function ReviewRoomLink({ locationId, householdId }: { locationId: string; householdId: string }) {
-  const rooms = useQuery({ queryKey: ["room-reviews", householdId], queryFn: api.roomsToReview });
-  const room = rooms.data?.data.find((r) => r.locationId === locationId);
-  if (!room) return null;
+/** The room as Room review lists it; none when nothing is kept right there. */
+export function useRoomToReview(locationId: string, householdId: string) {
+  return useQuery({ queryKey: ["room-reviews", householdId], queryFn: api.roomsToReview }).data?.data.find((r) => r.locationId === locationId);
+}
+
+/** On a room's page, once it has been reviewed or a review is under way: when. Starting one is in its ⋯ menu (PlaceMenu.tsx). */
+export function RoomReviewed({ locationId, householdId }: { locationId: string; householdId: string }) {
+  const room = useRoomToReview(locationId, householdId);
+  if (!room || (!room.open && !room.reviewedAt)) return null;
   return (
     <a href={reviewHref(locationId)} className="tap link link-hover flex items-center gap-1 text-sm text-base-content/70">
       <span className="icon-[tabler--list-check] size-4 shrink-0" />
-      {room.open ? t`Carry on the room review` : t`Review this room`}
-      <span className="text-base-content/70">· {reviewedText(room)}</span>
+      {room.open && <>{t`Carry on the room review`} · </>}
+      {reviewedText(room)}
     </a>
   );
 }

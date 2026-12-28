@@ -47,6 +47,8 @@ export const property = sqliteTable(
     /** What the property itself is worth (for insurance), in cents. */
     valueCents: integer("value_cents"),
     notes: text("notes"),
+    /** Its rooms in the order someone put them in (as `item.contentsOrder`). */
+    placesOrder: text("places_order", { mode: "json" }).$type<string[]>(),
     ...timestamps,
   },
   (t) => [index("property_household_idx").on(t.householdId)],
@@ -66,6 +68,9 @@ export const location = sqliteTable(
     notes: text("notes"),
     /** The Home Assistant area it came from (or `floor:<id>` for a floor), so a re-import finds it again. */
     haAreaId: text("ha_area_id"),
+    /** The places in it, and the things kept right here, in the order someone put them in (as `item.contentsOrder`). */
+    placesOrder: text("places_order", { mode: "json" }).$type<string[]>(),
+    contentsOrder: text("contents_order", { mode: "json" }).$type<string[]>(),
     ...timestamps,
   },
   (t) => [index("location_household_idx").on(t.householdId), index("location_parent_idx").on(t.parentId)],
@@ -175,6 +180,13 @@ export const item = sqliteTable(
     heir: text("heir"),
     /** Left out of what guest links show (lib/guest-links.ts), with everything inside it when it's a box. */
     hiddenFromGuests: integer("hidden_from_guests", { mode: "boolean" }).notNull().default(false),
+    /** Written for guests: every guest link that shows it shows this too (its `notes` never are). */
+    guestNote: text("guest_note"),
+    /**
+     * A box: the order someone put what's directly inside in (item ids; null: nobody did). Kept here rather than on the
+     * things, so one that leaves takes nothing with it: ids no longer inside are passed over, new ones come after.
+     */
+    contentsOrder: text("contents_order", { mode: "json" }).$type<string[]>(),
     categoryId: text("category_id").references(() => category.id, { onDelete: "set null" }),
     /** The barcode whose product suggestions someone dismissed (they come back if the barcode changes). */
     productDismissedFor: text("product_dismissed_for"),

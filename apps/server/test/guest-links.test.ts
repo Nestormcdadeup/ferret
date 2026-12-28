@@ -25,7 +25,7 @@ async function garage() {
   const open = (token: string, rest = "") => s.app.request(`/api/v1/guest/${token}${rest}`);
   const see = (token: string) => json<GuestView>(open(token));
   const access = (kind: "items" | "locations", id: string) => json<GuestAccess>(ann.as(`/api/v1/${kind}/${id}/guest-access`));
-  return { ...s, ann, garage: garage.id, cabinet: cabinet.id, drawer: drawer.id, den: den.id, open, see, access };
+  return { ...s, ann, home: home.id, garage: garage.id, cabinet: cabinet.id, drawer: drawer.id, den: den.id, open, see, access };
 }
 
 describe("guest links", () => {
@@ -164,9 +164,13 @@ describe("guest links", () => {
       { ...plain[1], quantity: 3, make: "Acme", details: [{ label: "Colour", value: "Red" }, { label: "Nozzle", value: "210 °C" }] },
     ]);
     expect((await send(ann, "PATCH", `/api/v1/guest-links/${link.id}`, { details: ["valueCents"] })).status).toBe(422);
-    // A place's link never shows them, whatever is asked.
-    const place = await make(ann, { name: "Garage", locationId: g.garage, details });
+    // A place's link shows how many and what make when ticked; a template's fields never, whatever is asked.
+    const place = await make(ann, { name: "Garage", locationId: g.garage });
     expect(Object.keys((await g.see(place.token)).things[0]!)).toEqual(["id", "name", "in", "box", "where", "photoId", "away"]);
+    expect(await json(send(ann, "PATCH", `/api/v1/guest-links/${place.id}`, { details: [...details, "model"] }))).toMatchObject({ details: ["quantity", "brand", "model"] });
+    const seen = await g.see(place.token);
+    expect(seen.things.find((t) => t.name === "PLA")).toEqual({ id: pla.id, name: "PLA", in: box.id, box: false, where: "Cabinet › Dry box", photoId: shot.id, away: false, quantity: 3, make: "Acme Matte" });
+    expect(JSON.stringify(seen)).not.toContain("SECRET");
 
     expect((await g.access("items", pla.id)).links.map((l) => l.name)).toEqual(["Filament", "Garage"]);
     expect((await json<GuestAccess>(ann.as(`/api/v1/collections/${filament.id}/guest-access`))).links.map((l) => l.name)).toEqual(["Filament"]);
@@ -196,13 +200,50 @@ describe("guest links", () => {
     };
     expect(await levels({ locationId: g.cabinet })).toEqual([["Bits", "Red box"], ["Red box", null]]);
     expect(await levels({ itemId: box.id })).toEqual([["Bits", null]]);
-    const all = [["Cabinet", "Garage"], ["Garage", null], ["Bits", "Red box"], ["Jack", "Garage"], ["Loose", null], ["Red box", "Cabinet"]];
+    const all = [["Garage", null], ["Cabinet", "Garage"], ["Bits", "Red box"], ["Jack", "Garage"], ["Loose", null], ["Red box", "Cabinet"]];
     expect(await levels({ everything: true })).toEqual(all);
     // Two houses: they're the top level.
     const cabin = await json<{ id: string }>(send(ann, "POST", "/api/v1/properties", { name: "Cabin" }));
     const loft = await json<{ id: string }>(send(ann, "POST", "/api/v1/locations", { propertyId: cabin.id, name: "Loft" }));
     await ann.addItem({ name: "Skis", locationId: loft.id });
     expect(await levels({ everything: true })).toEqual(expect.arrayContaining([["Cabin", null], ["Home", null], ["Loft", "Cabin"], ["Garage", "Home"], ["Skis", "Loft"]]));
+  });
+
+  it("shows a note for guests, never the notes, and what's in a box in the order it was put in", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const box = await ann.addItem({ name: "Toolbox", isContainer: true, locationId: g.garage, guestNote: "Lock it after" });
+    const ids: Record<string, string> = {};
+    for (const name of ["Drawer 1", "Drawer 2", "Top"]) ids[name] = (await ann.addItem({ name, isContainer: true, containerItemId: box.id })).id;
+    await ann.addItem({ name: "Sockets", containerItemId: ids["Top"], quantity: 9, notes: "SECRET", guestNote: "The 10 mm is missing" });
+    await ann.addItem({ name: "Eel", locationId: g.garage });
+    expect((await send(ann, "PUT", `/api/v1/items/${box.id}/contents-order`, { itemIds: [ids["Top"], ids["Drawer 2"]] })).status).toBe(200);
+    const inOrder = ["Top", "Drawer 2", "Drawer 1"];
+    const { code } = await json<{ code: string }>(send(ann, "POST", "/api/v1/labels/for", { itemId: box.id }));
+    const link = await make(ann, { name: "Garage", locationId: g.garage, labels: true, details: ["quantity"] });
+    const own = await make(ann, { name: "Toolbox", itemId: box.id });
+    for (const view of [await g.see(link.token), await g.see(own.token), await json<GuestView>(g.open("label", `/${code}`))]) {
+      expect(view.things.filter((t) => inOrder.includes(t.name)).map((t) => t.name)).toEqual(inOrder);
+      expect(view.things.find((t) => t.name === "Sockets")).toMatchObject({ note: "The 10 mm is missing" });
+      expect(JSON.stringify(view)).not.toContain("SECRET");
+    }
+    expect((await g.see(link.token)).things.find((t) => t.name === "Toolbox")).toMatchObject({ note: "Lock it after" });
+    // A label shows the details its link does.
+    expect((await json<GuestView>(g.open("label", `/${code}`))).things.find((t) => t.name === "Sockets")).toMatchObject({ quantity: 9 });
+    expect((await g.see(own.token)).things.find((t) => t.name === "Sockets")).not.toHaveProperty("quantity");
+  });
+
+  it("goes through places and what's on them in the household's order", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const shelf = await json<{ id: string }>(send(ann, "POST", "/api/v1/locations", { propertyId: g.home, name: "Above", parentId: g.garage }));
+    for (const locationId of [shelf.id, g.cabinet]) await ann.addItem({ name: `On ${locationId}`, locationId });
+    const [a, b] = [await ann.addItem({ name: "A box", isContainer: true, locationId: g.garage }), await ann.addItem({ name: "B box", isContainer: true, locationId: g.garage })];
+    await send(ann, "PUT", `/api/v1/locations/${g.garage}/places-order`, { locationIds: [g.cabinet, shelf.id] });
+    await send(ann, "PUT", `/api/v1/locations/${g.garage}/contents-order`, { itemIds: [b.id, a.id] });
+    const v = await g.see((await make(ann, { name: "Garage", locationId: g.garage })).token);
+    expect(v.places!.map((p) => p.name)).toEqual(["Cabinet", "Above"]);
+    expect(v.things.filter((t) => t.box).map((t) => t.name)).toEqual(["B box", "A box"]);
   });
 
   it("opens a label for someone signed out only when a link says so, and only what it's on", async () => {
@@ -337,7 +378,7 @@ describe("guest links", () => {
     const inAnns = (url: string) => bob.as(url, { headers: { "X-Household-Id": ann.householdId } });
     expect((await inAnns("/api/v1/guest-links")).status).toBe(403);
     const seen = await inAnns(`/api/v1/locations/${g.garage}/guest-access`);
-    expect(await seen.json()).toEqual({ links: [{ id: link.id, name: "Garage" }], hidden: false, hiddenIn: null });
+    expect(await seen.json()).toEqual({ links: [{ id: link.id, name: "Garage", area: { kind: "place", id: g.garage, name: "Garage" } }], hidden: false, hiddenIn: null });
     await g.db.update(member).set({ role: "viewer" }).where(eq(member.userId, bobId));
     expect((await inAnns(`/api/v1/locations/${g.garage}/guest-access`)).status).toBe(200);
   });

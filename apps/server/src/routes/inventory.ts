@@ -15,7 +15,9 @@ import { householdSummary } from "../lib/summary";
 import { addItemVideo, canSearchVideos, itemVideosOf, removeItemVideo } from "../lib/videos";
 import { PHOTO_ORDER } from "../lib/photo-order";
 import * as usage from "../lib/usage";
-import { fileOwnerQuery, usageReadingInput, itemsBulk, reviewItemBody, repairInput, repairPatch, itemNoteInput, itemNotePatch,
+import {
+  contentsOrder,
+  placesOrder, fileOwnerQuery, usageReadingInput, itemsBulk, reviewItemBody, repairInput, repairPatch, itemNoteInput, itemNotePatch,
   askInput,
   languageInput,
   dismissPartInput,
@@ -195,6 +197,11 @@ inventory.patch("/locations/:id", requireWriter, async (c) => {
   return c.json(await svc.updateLocation(callerOf(c), c.req.param("id"), input));
 });
 
+/** The order of the places in a property or a place, and of the things kept right in a place. */
+inventory.put("/properties/:id/places-order", requireWriter, async (c) => c.json(await svc.arrangePlaces(callerOf(c), { propertyId: c.req.param("id") }, (await body(c.req.raw, placesOrder)).locationIds)));
+inventory.put("/locations/:id/places-order", requireWriter, async (c) => c.json(await svc.arrangePlaces(callerOf(c), { locationId: c.req.param("id") }, (await body(c.req.raw, placesOrder)).locationIds)));
+inventory.put("/locations/:id/contents-order", requireWriter, async (c) => c.json(await svc.arrangeContents(callerOf(c), { locationId: c.req.param("id") }, (await body(c.req.raw, contentsOrder)).itemIds)));
+
 /** Only an empty location can go (409 while items are kept anywhere inside it). */
 inventory.delete("/locations/:id", requireWriter, async (c) => {
   await svc.deleteLocation(callerOf(c), c.req.param("id"));
@@ -231,7 +238,7 @@ inventory.get("/items", async (c) => {
   };
   // A search the app checks twice (judge=later, then judge=now) is counted once.
   if (q && judge !== "now") countEvent(v.deps, "search");
-  const page = q ? await svc.searchItems(v, q, filter, limit, judge === "later" ? "hold" : "now", { documents }) : await svc.listItems(v, filter, { limit, offset, sort, dir, fold: fold ? { except: categoryId } : undefined });
+  const page = q ? await svc.searchItems(v, q, filter, limit, judge === "later" ? "hold" : "now", { documents }) : await svc.listItems(v, filter, { limit, offset, sort, dir, inPlace: locationId, fold: fold ? { except: categoryId } : undefined });
   return c.json({ ...page, data: await svc.asListing(v, page.data) });
 });
 
@@ -331,6 +338,8 @@ inventory.post("/items/:id/reading-sources/:sourceId", requireWriter, async (c) 
 inventory.delete("/items/:id/reading-sources/:sourceId", requireWriter, async (c) => c.json(await refuseSource(callerOf(c), c.req.param("sourceId"), c.req.param("id"))));
 // ── Recently viewed (lib/recently-viewed.ts): each person's own, for the dashboard ──────────────────────────
 /** A thing's page opened: viewers too (it changes nothing of the household's). */
+/** The order of what's in a box. */
+inventory.put("/items/:id/contents-order", requireWriter, async (c) => c.json(await svc.arrangeContents(callerOf(c), { boxId: c.req.param("id") }, (await body(c.req.raw, contentsOrder)).itemIds)));
 inventory.post("/items/:id/viewed", async (c) => {
   await recordView(callerOf(c), c.req.param("id"));
   return c.body(null, 204);

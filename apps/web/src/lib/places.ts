@@ -25,6 +25,21 @@ export function findLocation(tree: PlacesTree | undefined, id: string) {
   }
 }
 
+/** The way to a location: its property, then every place from the room down to it. */
+export function trailTo(tree: PlacesTree | undefined, id: string) {
+  const walk = (nodes: LocationNode[]): LocationNode[] | undefined => {
+    for (const n of nodes) {
+      if (n.id === id) return [n];
+      const below = walk(n.children);
+      if (below) return [n, ...below];
+    }
+  };
+  for (const property of tree?.properties ?? []) {
+    const trail = walk(property.locations);
+    if (trail) return { property, trail };
+  }
+}
+
 const things = (n: number) => plural(n, { one: "# thing", other: "# things" });
 
 /** "12 things (3 here)" — the "here" part only when some of them are in places inside it. */

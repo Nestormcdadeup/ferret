@@ -1,5 +1,5 @@
 /** Boxes (items that hold items) and QR labels. */
-import type { ItemListing, ItemSearch, Label } from "@ferret/shared";
+import type { ItemListing, ItemSearch, Label, PlacesTree } from "@ferret/shared";
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { item } from "../src/db/schema";
@@ -19,6 +19,36 @@ async function garage(u: User) {
 }
 
 describe("boxes", () => {
+  it("list what's inside in the order it was put in", async () => {
+    const { user } = await setup();
+    const [ann, bob] = [await user("ann"), await user("bob")];
+    const { shelf } = await garage(ann);
+    const box = await ann.addItem({ name: "Toolbox", isContainer: true, locationId: shelf });
+    const ids: Record<string, string> = {};
+    for (const name of ["Drawer 1", "Drawer 2", "Top"]) ids[name] = (await ann.addItem({ name, isContainer: true, containerItemId: box.id })).id;
+    const other = await ann.addItem({ name: "Ladder", locationId: shelf });
+    const names = async (q = "") => (await json<{ data: ItemListing[] }>(ann.as(`/api/v1/items?containerItemId=${box.id}${q}`))).data.map((i) => i.name);
+    const arrange = (u: User, itemIds: string[], id = box.id) => send(u, "PUT", `/api/v1/items/${id}/contents-order`, { itemIds });
+
+    // What isn't inside is passed over, and so is saying one twice.
+    expect(await json(arrange(ann, [ids["Top"]!, other.id, ids["Drawer 1"]!, ids["Top"]!, ids["Drawer 2"]!]))).toEqual({ itemIds: [ids["Top"], ids["Drawer 1"], ids["Drawer 2"]] });
+    expect(await names()).toEqual(["Top", "Drawer 1", "Drawer 2"]);
+    await send(ann, "PATCH", `/api/v1/items/${ids["Drawer 2"]}`, { notes: "Sticks" }); // editing one doesn't move it
+    expect(await names()).toEqual(["Top", "Drawer 1", "Drawer 2"]);
+    expect(await names("&sort=name&dir=desc")).toEqual(["Top", "Drawer 2", "Drawer 1"]); // an order asked for wins
+    expect((await names("&limit=1&offset=1"))).toEqual(["Drawer 1"]);
+
+    // One put in since comes after; one taken out leaves the others as they were.
+    await ann.addItem({ name: "Tray", containerItemId: box.id });
+    await send(ann, "PATCH", `/api/v1/items/${ids["Drawer 1"]}`, { containerItemId: null });
+    expect(await names()).toEqual(["Top", "Drawer 2", "Tray"]);
+
+    expect((await arrange(ann, [ids["Top"]!], other.id)).status).toBe(404); // not a box
+    expect((await arrange(bob, [ids["Top"]!])).status).toBe(404);
+    expect(await json(arrange(ann, []))).toEqual({ itemIds: [] });
+    expect((await json<ItemListing>(ann.as(`/api/v1/items/${box.id}`))).contentsOrder).toBeNull();
+  });
+
   it("hold items, which go wherever the box goes", async () => {
     const { user } = await setup();
     const ann = await user("ann");
@@ -27,6 +57,9 @@ describe("boxes", () => {
     const lights = await ann.addItem({ name: "Christmas lights", containerItemId: box.id });
     const inner = await ann.addItem({ name: "Ornament tin", isContainer: true, containerItemId: box.id });
     const bauble = await ann.addItem({ name: "Glass bauble", containerItemId: inner.id });
+    // Its page says every box around it, outermost first.
+    const boxesOf = async (id: string) => (await json<ItemListing>(ann.as(`/api/v1/items/${id}`))).boxes!.map((b) => b.name);
+    expect([await boxesOf(bauble.id), await boxesOf(inner.id), await boxesOf(box.id)]).toEqual([["Box 12", "Ornament tin"], ["Box 12"], []]);
 
     // Inside a box = in the box's place (so "what's on the garage shelf" finds it).
     const got = await json<ItemListing>(ann.as(`/api/v1/items/${lights.id}`));
@@ -114,6 +147,56 @@ describe("boxes in boxes, deep", () => {
     const loose = await ann.addItem({ name: "Loose box", isContainer: true, locationId: shelf });
     expect((await send(ann, "PATCH", `/api/v1/items/${loose.id}`, { containerItemId: boxes[5]!.id })).status).toBe(422);
   }, 30_000); // some 40 boxes, one after another: slow on a busy machine
+});
+
+describe("places in order", () => {
+  it("lists rooms and shelves by name, numbers counted, or in the order they were put in", async () => {
+    const { user } = await setup();
+    const [ann, bob] = [await user("ann"), await user("bob")];
+    const home = await json<{ id: string }>(send(ann, "POST", "/api/v1/properties", { name: "Home" }));
+    const add = async (name: string, parentId?: string) => (await json<{ id: string }>(send(ann, "POST", "/api/v1/locations", { propertyId: home.id, name, parentId }))).id;
+    const garage = await add("Garage");
+    const attic = await add("Attic");
+    const [ten, two, top] = [await add("Shelf 10", garage), await add("Shelf 2", garage), await add("Top", garage)];
+    const tree = async () => (await json<PlacesTree>(ann.as("/api/v1/locations/tree"))).properties[0]!;
+    const shelves = async () => (await tree()).locations.find((l) => l.id === garage)!;
+    expect((await shelves()).children.map((l) => l.name)).toEqual(["Shelf 2", "Shelf 10", "Top"]);
+    expect(await shelves()).not.toHaveProperty("placesArranged");
+
+    // A shelf isn't a room of the house's: passed over there.
+    expect(await json(send(ann, "PUT", `/api/v1/properties/${home.id}/places-order`, { locationIds: [garage, two, attic] }))).toEqual({ locationIds: [garage, attic] });
+    expect(await json(send(ann, "PUT", `/api/v1/locations/${garage}/places-order`, { locationIds: [top, two, ten] }))).toEqual({ locationIds: [top, two, ten] });
+    expect((await tree()).locations.map((l) => l.name)).toEqual(["Garage", "Attic"]);
+    expect(await shelves()).toMatchObject({ placesArranged: true, children: [{ name: "Top" }, { name: "Shelf 2" }, { name: "Shelf 10" }] });
+    await add("Bench", garage); // a new one comes after
+    expect((await shelves()).children.map((l) => l.name)).toEqual(["Top", "Shelf 2", "Shelf 10", "Bench"]);
+
+    expect((await send(bob, "PUT", `/api/v1/locations/${garage}/places-order`, { locationIds: [two] })).status).toBe(404);
+    expect((await send(bob, "PUT", `/api/v1/properties/${home.id}/places-order`, { locationIds: [garage] })).status).toBe(404);
+    await send(ann, "PUT", `/api/v1/locations/${garage}/places-order`, { locationIds: [] });
+    expect((await shelves()).children.map((l) => l.name)).toEqual(["Bench", "Shelf 2", "Shelf 10", "Top"]);
+  });
+
+  it("lists what's on a shelf in the order it was put in", async () => {
+    const { user } = await setup();
+    const [ann, bob] = [await user("ann"), await user("bob")];
+    const home = await json<{ id: string }>(send(ann, "POST", "/api/v1/properties", { name: "Home" }));
+    const rack = await json<{ id: string }>(send(ann, "POST", "/api/v1/locations", { propertyId: home.id, name: "Rack" }));
+    const shelf = await json<{ id: string }>(send(ann, "POST", "/api/v1/locations", { propertyId: home.id, name: "Shelf 2", parentId: rack.id }));
+    const add = async (name: string, more: object) => (await ann.addItem({ name, ...more })).id;
+    const [one, two, three] = [await add("Box 1", { isContainer: true, locationId: shelf.id }), await add("Box 2", { isContainer: true, locationId: shelf.id }), await add("Box 3", { isContainer: true, locationId: shelf.id })];
+    const inBox = await add("Bits", { containerItemId: two });
+    const names = async (q: string) => (await json<{ data: ItemListing[] }>(ann.as(`/api/v1/items?topLevel=true&locationId=${q}`))).data.map((i) => i.name);
+
+    // Only what's right there: not what's in its boxes.
+    expect(await json(send(ann, "PUT", `/api/v1/locations/${shelf.id}/contents-order`, { itemIds: [two, inBox, one, three] }))).toEqual({ itemIds: [two, one, three] });
+    expect(await names(shelf.id)).toEqual(["Box 2", "Box 1", "Box 3"]);
+    expect(await names(`${shelf.id}&sort=name&dir=asc`)).toEqual(["Box 1", "Box 2", "Box 3"]);
+    await add("Tarp", { locationId: shelf.id });
+    expect(await names(shelf.id)).toEqual(["Box 2", "Box 1", "Box 3", "Tarp"]);
+    expect((await names(rack.id)).toSorted()).toEqual(["Box 1", "Box 2", "Box 3", "Tarp"]); // the whole rack: an order of its own
+    expect((await send(bob, "PUT", `/api/v1/locations/${shelf.id}/contents-order`, { itemIds: [one] })).status).toBe(404);
+  });
 });
 
 describe("labels", () => {

@@ -250,6 +250,8 @@ export async function householdData(v: Caller, root: string, householdName: stri
       yearBuilt: p.yearBuilt,
       valueCents: p.valueCents,
       notes: p.notes,
+      /** The ids of its rooms, in the order they were put in (null: by name). */
+      placesOrder: p.placesOrder?.filter((id) => placeById.has(id)) ?? null,
       /** Its own photos and documents (a deed, the insurance policy, an inspection report). */
       files: filesOf((f) => f.propertyId === p.id),
     })),
@@ -260,6 +262,9 @@ export async function householdData(v: Caller, root: string, householdName: stri
       name: p.name,
       path: placePath(p.id),
       notes: p.notes,
+      /** The ids of the places in it, and of the things kept right here, in the order they were put in (null: not arranged). */
+      placesOrder: p.placesOrder?.filter((id) => placeById.has(id)) ?? null,
+      insideOrder: p.contentsOrder?.filter((id) => itemIds.has(id)) ?? null,
       label: labelFor("locationId", p.id),
       files: filesOf((f) => f.locationId === p.id),
       /** Room reviews of it: when, by whom, and what each thing checked turned out to be (here, moved, gone, missing). */
@@ -350,6 +355,9 @@ export async function householdData(v: Caller, root: string, householdName: stri
       datedNotes: datedNotes.filter((n) => n.itemId === i.id).map((n) => ({ on: n.on, text: n.text })),
       favorite: i.favorite,
       hiddenFromGuests: i.hiddenFromGuests,
+      guestNote: i.guestNote,
+      /** A box: the ids of what's inside, in the order it was put in (null: not arranged). */
+      insideOrder: i.contentsOrder?.filter((id) => itemIds.has(id)) ?? null,
       heir: i.heir,
       /** Null while you still have it. */
       gone: i.disposition ? { what: i.disposition, on: i.disposedOn, amountCents: i.disposalCents, to: i.disposedTo, note: i.disposalNote } : null,

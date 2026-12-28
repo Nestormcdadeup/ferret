@@ -4,8 +4,9 @@
  * collection (what's owned of it, wherever it's kept), or everything. Made by owners and admins (a real sign-in). Unlike share links (lib/shares.ts) they don't run out — they're
  * printed — but each can be turned off and on again, or given a new code (the old one stops at once).
  *
- * **A guest sees a thing's name, its photo and where it is, and nothing else** — but for a collection's link, the details
- * its maker ticked (how many, make, its template's fields; none to start with). So:
+ * **A guest sees a thing's name, its photo, where it is and its note for guests (`guestNote`, written for them; `notes` never),
+ * and nothing else** — but for the details the link's maker ticked (how many, brand, model, and for a collection its
+ * template's fields; none to start with). So:
  * - `GuestView` is built field by field, never from an ItemListing: a new item field can't end up in it.
  * - Searching happens in the guest's browser, over what's already on the page. A search here would also match notes and
  *   serial numbers, and so tell a guest about them.
@@ -19,14 +20,14 @@
  * short enough to guess, so every label that doesn't open answers alike (made up, blank, hidden or not covered), and an
  * address that keeps missing has to wait (`labelMissed`).
  */
-import type { CategoryField, GuestAccess, GuestLinkInput, GuestLinkPatch, GuestLinkSummary, GuestView } from "@ferret/shared";
+import type { CategoryField, GuestAccess, GuestLinkInput, GuestLinkPatch, GuestLinkSummary, GuestView, LocationNode } from "@ferret/shared";
 import { and, eq, isNull, like, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { attachment, collection, guestLink, item, label, location, property, rateLimit, user } from "../db/schema";
 import { categoryInfo } from "./catalog";
 import type { FileStore } from "./files";
 import { householdLocale } from "./household-time";
-import { type Caller, descendants, insideOf, itemScope, listLocations, logActivity, notFound } from "./inventory";
+import { inOrder, locationTree, type Caller, descendants, insideOf, itemScope, listLocations, logActivity, notFound } from "./inventory";
 import { normalizeCode } from "./labels";
 import { openLoansFor } from "./loans";
 import { PHOTO_ORDER } from "./photo-order";
@@ -92,6 +93,9 @@ export async function listGuestLinks(v: Caller, files: FileStore) {
   return Promise.all(rows.map(({ g, by }) => summary(v, files, g, by)));
 }
 
+/** A template's fields are a collection's to show; how many, brand and model are any link's. */
+const detailsFor = (collectionId: string | null, details: string[]) => (collectionId ? details : details.filter((d) => !d.startsWith("field:")));
+
 export async function createGuestLink(v: Caller, files: FileStore, input: GuestLinkInput) {
   await requireFeature(v, "shareLinks");
   const area = { everything: input.everything === true, locationId: input.locationId ?? null, itemId: input.itemId ?? null, collectionId: input.collectionId ?? null };
@@ -103,7 +107,7 @@ export async function createGuestLink(v: Caller, files: FileStore, input: GuestL
     householdId: v.householdId,
     name: input.name,
     ...area,
-    details: area.collectionId ? (input.details ?? []) : null,
+    details: detailsFor(area.collectionId, input.details ?? []),
     labels: !area.collectionId && input.labels === true,
     tokenHash: await hashToken(token),
     tokenSealed: await files.seal(v.householdId, sealLabel(id), token),
@@ -118,7 +122,7 @@ export async function updateGuestLink(v: Caller, files: FileStore, id: string, i
   const [was] = await v.db.select().from(guestLink).where(linkIn(v, id));
   if (!was) throw notFound("Guest link");
   if (input.on && !was.on) await requireFeature(v, "shareLinks");
-  await v.db.update(guestLink).set({ name: input.name ?? was.name, on: input.on ?? was.on, details: was.collectionId ? (input.details ?? was.details) : null, labels: !was.collectionId && (input.labels ?? was.labels) }).where(linkIn(v, id));
+  await v.db.update(guestLink).set({ name: input.name ?? was.name, on: input.on ?? was.on, details: detailsFor(was.collectionId, input.details ?? was.details ?? []), labels: !was.collectionId && (input.labels ?? was.labels) }).where(linkIn(v, id));
   if (input.labels !== undefined && !was.collectionId && input.labels !== was.labels) await logActivity(v, "guest.update", id, `Turned ${input.labels ? "on" : "off"} labels for guests: ${input.name ?? was.name}`);
   if (input.on !== undefined && input.on !== was.on) await logActivity(v, "guest.update", id, `Turned ${input.on ? "on" : "off"} a guest link: ${input.name ?? was.name}`);
   return linkOf(v, files, id);
@@ -192,7 +196,7 @@ const covers = (g: Pick<Row, "everything" | "locationId" | "itemId" | "collectio
  */
 export async function guestAccess(v: Caller, target: Target): Promise<GuestAccess> {
   const { links, hidden, hiddenIn } = await linksOver(v, target);
-  return { links: links.map((g) => ({ id: g.id, name: g.name })), hidden, hiddenIn };
+  return { links: await Promise.all(links.map(async (g) => ({ id: g.id, name: g.name, area: await areaOf(v, g) }))), hidden, hiddenIn };
 }
 
 type Target = { itemId: string } | { locationId: string } | { collectionId: string };
@@ -289,7 +293,7 @@ export async function openGuestLabel(deps: Caller["deps"], code: string): Promis
   // Only this one: what else the link covers isn't the label's to show.
   return {
     v: { ...at, userId: link.createdBy ?? "" },
-    link: { ...link, name: on.name, everything: false, collectionId: null, details: [], itemId: tag.itemId, locationId: tag.itemId ? null : tag.locationId, single: !on.box },
+    link: { ...link, name: on.name, everything: false, collectionId: null, details: detailsFor(null, link.details ?? []), itemId: tag.itemId, locationId: tag.itemId ? null : tag.locationId, single: !on.box },
   };
 }
 
@@ -317,15 +321,17 @@ export async function labelMissed(db: Caller["db"], address: string | null, now 
 /** The things in a link's area that guests may see. */
 async function thingsShown(v: Caller, g: Shown) {
   const where = [itemScope(v)];
+  const orders = new Map<string, string[]>(); // boxes and places someone arranged
   if (g.locationId) where.push(inList(item.locationId, await descendants(v, g.locationId)));
   if (g.itemId) {
-    const [box] = await v.db.select(thing).from(item).where(and(eq(item.id, g.itemId), itemScope(v)));
+    const [box] = await v.db.select({ ...thing, order: item.contentsOrder }).from(item).where(and(eq(item.id, g.itemId), itemScope(v)));
     if (!box || box.hidden || (await boxesAbove(v, box.containerItemId)).some((b) => b.hidden)) return [];
+    if (box.order) orders.set(box.id, box.order);
     where.push(g.single ? eq(item.id, g.itemId) : inList(item.id, await insideOf(v, g.itemId)));
   }
   if (g.collectionId) where.push(eq(item.collectionId, g.collectionId));
   const rows = await v.db
-    .select({ ...thing, isContainer: item.isContainer, quantity: item.quantity, brand: item.brand, model: item.model, customFields: item.customFields })
+    .select({ ...thing, isContainer: item.isContainer, guestNote: item.guestNote, order: item.contentsOrder, quantity: item.quantity, brand: item.brand, model: item.model, customFields: item.customFields })
     .from(item)
     .where(and(...where))
     // A collection in its own order (volumes), then by name.
@@ -338,6 +344,16 @@ async function thingsShown(v: Caller, g: Shown) {
     for (let at = byId.get(r.containerItemId ?? ""); at && !boxes.includes(at); at = byId.get(at.containerItemId ?? "")) boxes.push(at);
     return boxes;
   };
+  if (!g.collectionId) {
+    // An arranged box's or place's things, in its order, in the spots they have between them in the list by name.
+    for (const r of rows) if (r.order) orders.set(r.id, r.order);
+    if (!g.itemId) for (const l of await listLocations(v)) if (l.contentsOrder) orders.set(l.id, l.contentsOrder);
+    for (const [holder, order] of orders) {
+      const spots = rows.flatMap((r, i) => ((r.containerItemId ?? r.locationId) === holder ? [i] : []));
+      const sorted = inOrder(spots.map((i) => rows[i]!), order);
+      spots.forEach((i, n) => (rows[i] = sorted[n]!));
+    }
+  }
   return rows.map((r) => ({ ...r, boxes: boxesOf(r) })).filter((r) => !r.hidden && r.name !== PLACEHOLDER && !r.boxes.some((b) => b.hidden));
 }
 
@@ -388,13 +404,16 @@ export async function guestView(v: Caller, g: Shown): Promise<GuestView> {
   };
   const inside = new Map(things.map((r) => [r.id, r.boxes.find((b) => shown.has(b.id))?.id ?? placeIn(r.locationId)]));
   await v.db.update(guestLink).set({ views: sql`${guestLink.views} + 1`, lastViewedAt: new Date() }).where(eq(guestLink.id, g.id));
+  // The places in the order the household has them in.
+  const placeRank = new Map<string, number>();
+  const rank = (nodes: LocationNode[]) => nodes.forEach((n) => (placeRank.set(n.id, placeRank.size), rank(n.children)));
+  if (levels.size) for (const p of (await locationTree(v)).properties) (placeRank.set(p.id, placeRank.size), rank(p.locations));
   const areaName = area && "name" in area && area.kind !== "collection" ? area.name : null;
-  // Only what was ticked, and only for a collection's link.
-  const shows = new Set(g.collectionId ? g.details : []);
+  const shows = new Set(g.details); // only what was ticked
   const extras = fields.filter((f) => shows.has(`field:${f.key}`));
   return {
     name: g.name,
-    ...(!g.collectionId && { places: [...levels.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })) }),
+    ...(!g.collectionId && { places: [...levels.values()].sort((a, b) => placeRank.get(a.id)! - placeRank.get(b.id)!) }),
     things: things.map((r) => ({
       id: r.id,
       name: r.name,
@@ -403,6 +422,7 @@ export async function guestView(v: Caller, g: Shown): Promise<GuestView> {
       photoId: pictures.get(r.id)?.id ?? null,
       // Not where it belongs just now: packed or lent out, or nobody can find it. Not why, or who has it.
       away: r.awaySince != null || r.missingSince != null || loans.get(r.id)?.direction === "lent",
+      ...(r.guestNote && { note: r.guestNote }),
       ...(shows.has("quantity") && { quantity: r.quantity }),
       ...((shows.has("brand") || shows.has("model")) && { make: [shows.has("brand") && r.brand, shows.has("model") && r.model].filter(Boolean).join(" ") }),
       ...(extras.length > 0 && {

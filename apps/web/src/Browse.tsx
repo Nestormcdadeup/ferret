@@ -4,10 +4,12 @@
  * kept in a room are listed by the home screen under these. Cards follow
  * FlyonUI's card pattern, with the "Statistics 6" coloured underline.
  */
-import type { LocationNode, PlacesTree } from "@ferret/shared";
+import type { ItemListing, LocationNode, PlacesTree } from "@ferret/shared";
 import { useState } from "react";
-import { countLabel, findLocation } from "./lib/places";
-import { placeHref, PLACES_HREF, propertyHref, missingHref } from "./lib/route";
+import { Arrange, ArrangeButton } from "./Arrange";
+import { api } from "./lib/api";
+import { countLabel, trailTo, usePlaces } from "./lib/places";
+import { itemHref, placeHref, PLACES_HREF, propertyHref, missingHref } from "./lib/route";
 import { money } from "./lib/money";
 import { PROPERTY_TYPES } from "./Places";
 import { useAppearance } from "./lib/appearance";
@@ -153,11 +155,24 @@ function PropertyCard({ property: p }: { property: Property }) {
 }
 
 /** Rooms (or the places inside a room) as tiles: name, how many things, what they're worth. */
-export function PlaceTiles({ nodes, title }: { nodes: LocationNode[]; title: string }) {
+export function PlaceTiles({ nodes, title, holder, arranged, canEdit, onArranged }: { nodes: LocationNode[]; title: string; holder: { propertyId: string } | { locationId: string }; arranged: boolean; canEdit: boolean; onArranged: () => Promise<unknown> }) {
+  const [arranging, setArranging] = useState(false);
   return (
     <section className="flex flex-col gap-3" aria-label={title}>
-      <h2 className="font-semibold text-base-content">{title}</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="flex min-h-9 items-center gap-2">
+        <h2 className="min-w-0 flex-1 font-semibold break-words text-base-content">{title}</h2>
+        {canEdit && nodes.length > 1 && !arranging && <ArrangeButton onClick={() => setArranging(true)} />}
+      </div>
+      {arranging && (
+        <Arrange
+          things={nodes.map((n) => ({ id: n.id, name: n.name, icon: n.children.length ? "icon-[tabler--folder]" : "icon-[tabler--door]" }))}
+          save={(ids) => api.arrangePlaces(holder, ids)}
+          undo={arranged ? t`By name again` : null}
+          onDone={async () => (await onArranged(), setArranging(false))}
+          onCancel={() => setArranging(false)}
+        />
+      )}
+      <div hidden={arranging} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {nodes.map((n) => {
           const sum = totals([n]);
           return (
@@ -244,17 +259,9 @@ export function PropertyHeader({ property: p, canEdit, maps }: { property: Prope
 /** Property › Garage › Shelf, each a link back up. */
 /** A place's trail and name; `beside` sits next to the name (its QR label badge). */
 export function Breadcrumbs({ tree, locationId, beside }: { tree: PlacesTree | undefined; locationId: string; beside?: React.ReactNode }) {
-  const found = findLocation(tree, locationId);
+  const found = trailTo(tree, locationId);
   if (!found) return null;
-  const trail: LocationNode[] = [];
-  const walk = (nodes: LocationNode[]): boolean =>
-    nodes.some((n) => {
-      trail.push(n);
-      if (n.id === locationId || walk(n.children)) return true;
-      trail.pop();
-      return false;
-    });
-  walk(found.property.locations);
+  const { trail } = found;
   const here = trail.pop()!;
   return (
     <div className="flex flex-col gap-1">
@@ -293,3 +300,34 @@ const Separator = () => (
     <span className="icon-[tabler--chevron-right]" />
   </li>
 );
+
+/** On a thing's page: the whole way to it — house, rooms, shelves, then the boxes it's in — each step a link. */
+export function WhereItIs({ item, householdId }: { item: ItemListing; householdId: string }) {
+  const places = usePlaces(householdId);
+  const found = item.locationId ? trailTo(places.data, item.locationId) : undefined;
+  const boxes = item.boxes ?? (item.container ? [item.container] : []);
+  const steps = [
+    ...(found
+      ? [{ id: found.property.id, name: found.property.name, href: propertyHref(found.property.id) }, ...found.trail.map((n) => ({ id: n.id, name: n.name, href: placeHref(n.id) }))]
+      : item.locationId && item.place
+        ? [{ id: item.locationId, name: item.place, href: placeHref(item.locationId) }] // until the places are in (or offline)
+        : []),
+    ...boxes.map((b) => ({ id: b.id, name: b.name, href: itemHref(b.id) })),
+  ];
+  if (!steps.length) return null;
+  return (
+    <nav aria-label={t`Where it is`} className="flex items-start gap-1 text-sm">
+      <span className="icon-[tabler--map-pin] mt-0.5 size-4 shrink-0 text-primary" />
+      <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
+        {steps.map((s, i) => (
+          <li key={s.id} className="flex min-w-0 items-center gap-1">
+            {i > 0 && <span className="icon-[tabler--chevron-right] size-3.5 shrink-0 text-base-content/70 rtl:rotate-180" aria-hidden="true" />}
+            <a href={s.href} className="tap link link-hover min-w-0 break-words text-primary">
+              {s.name}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}

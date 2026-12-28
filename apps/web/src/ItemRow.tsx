@@ -3,6 +3,7 @@ import { api } from "./lib/api";
 import { itemHref } from "./lib/route";
 import { loanLine } from "./Loans";
 import { money } from "./lib/money";
+import { insideText } from "./lib/words";
 import { t, ph } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 
@@ -57,7 +58,7 @@ export function ItemRow(props: { item: ItemListing; hit?: SearchHit; placeFrom?:
           )}
           <span className="text-base-content/70 block truncate text-sm">
             {[
-              item.isContainer ? t`Box · ${ph({ contents: item.contents })} inside` : null,
+              item.isContainer ? insideText(item.contents) : null,
               item.brand,
               item.valueCents != null ? money(item.valueCents, true) : null,
             ]

@@ -6,6 +6,7 @@
 import type { FoldedCategory, ItemListing, ItemOrigin, ItemSort, ItemsBulkResult, MissingDetail } from "@ferret/shared";
 import { missingDetails } from "@ferret/shared/utils";
 import { useQuery } from "@tanstack/react-query";
+import { insideText } from "./lib/words";
 import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { BulkBar, BulkResult, SelectAllRow, SelectButton, toggled } from "./BulkEdit";
@@ -630,7 +631,7 @@ function ItemTable(props: {
                     </a>
                     {(item.isContainer || item.loan) && (
                       <p className="text-xs text-base-content/70">
-                        {[item.isContainer && t`Box · ${ph({ contents: item.contents })} inside`, item.loan && (item.loan.direction === "lent" ? t`Lent to ${ph({ person: item.loan.person })}` : t`Borrowed from ${ph({ person: item.loan.person })}`)]
+                        {[item.isContainer && insideText(item.contents), item.loan && (item.loan.direction === "lent" ? t`Lent to ${ph({ person: item.loan.person })}` : t`Borrowed from ${ph({ person: item.loan.person })}`)]
                           .filter(Boolean)
                           .join(" · ")}
                       </p>

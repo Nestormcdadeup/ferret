@@ -701,7 +701,7 @@ export function AddFab({ householdId, route, context }: { householdId: string; r
     <>
       <button
         type="button"
-        className="btn btn-primary btn-circle btn-lg fixed end-4 z-20 shadow-lg sm:hidden print:hidden"
+        className="btn btn-primary btn-circle btn-lg fixed end-4 z-20 shadow-lg sm:hidden print:hidden [body:has([data-arranging])_&]:hidden"
         style={{ bottom: "calc(56px + env(safe-area-inset-bottom) + 16px)" }}
         aria-label={t`Add something`}
         onClick={() => setOpen(true)}

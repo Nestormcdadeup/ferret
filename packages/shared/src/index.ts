@@ -273,6 +273,7 @@ const itemFields = z.object({
   favorite: z.boolean().describe("Starred, to find quickly in the app"),
   heir: optionalText(120).describe("Who should have it one day"),
   hiddenFromGuests: z.boolean().describe("Left out of what guest links show (a safe in the garage); a hidden box hides what's in it too"),
+  guestNote: optionalText(500).describe("For whoever opens a guest link that shows it (\"the 10 mm is missing\"): anyone with the link can read it, unlike notes"),
   isContainer: z.boolean().describe("A box, bin or case that holds other items (they set containerItemId to it)"),
   locationId: z.string().min(1).optional().nullable().describe("Where it's kept: a location id from list_locations (null: nowhere in particular)"),
   containerItemId: z.string().min(1).optional().nullable().describe("The box it's in: an item id with isContainer; it's then wherever the box is"),
@@ -331,6 +332,10 @@ export const itemInput = itemFields.extend({
     .describe("Another like this one: bring that item's photos and/or documents along — the same stored files, not copies (one manual on several things is stored once)"),
 });
 export type ItemInput = z.infer<typeof itemInput>;
+/** The order of what's directly in a box or a place, first to last; empty puts it back to last changed first. */
+export const contentsOrder = z.object({ itemIds: z.array(z.string().min(1).max(64)).max(1000).describe("What's directly in it, first to last. Left out: after these. Empty: not arranged any more") });
+/** The order of the places directly in a property or a place, first to last; empty puts them back by name. */
+export const placesOrder = z.object({ locationIds: z.array(z.string().min(1).max(64)).max(1000).describe("The places directly in it, first to last. Left out: after these. Empty: by name again") });
 /** Only the fields sent change (no defaults here, or a rename would reset the quantity). */
 export const itemPatch = itemFields.partial();
 export type ItemPatch = z.infer<typeof itemPatch>;
@@ -899,6 +904,8 @@ export interface Item extends Omit<ItemInput, "origin" | "copyFilesFrom"> {
   householdId: string;
   createdAt: string;
   updatedAt: string;
+  /** A box: the order what's inside was put in (ids; null: not arranged). Changed with PUT /items/{id}/contents-order. */
+  contentsOrder: string[] | null;
   /** Where it came from (null: from before Ferret kept track, and the history didn't say). */
   origin: ItemOrigin | null;
   /** The spreadsheet's file name, the API key's name… */
@@ -1055,6 +1062,8 @@ export interface ItemFindResult {
 export interface ItemListing extends Item {
   /** The box it's in, if any. */
   container: { id: string; name: string } | null;
+  /** On an item's own page (GET /items/:id): every box around it, outermost first. */
+  boxes?: { id: string; name: string }[];
   /** For boxes: how many things are directly inside. */
   contents: number;
   /** Its QR label's code, if it has one. */
@@ -1102,6 +1111,9 @@ export interface LocationNode {
   /** What all of those are worth, in cents. */
   totalValueCents: number;
   children: LocationNode[];
+  /** Someone put its places, or the things kept right here, in an order of their own. */
+  placesArranged?: true;
+  thingsArranged?: true;
 }
 export interface PlacesTree {
   properties: {
@@ -1111,6 +1123,8 @@ export interface PlacesTree {
     /** Address, year built, value, notes. */
     details: Pick<PropertyInput, "street" | "city" | "region" | "postalCode" | "country" | "yearBuilt" | "valueCents" | "notes">;
     locations: LocationNode[];
+    /** Someone put its rooms in an order of their own. */
+    placesArranged?: true;
   }[];
   unplacedItems: number;
   /** Map pictures of addresses are switched on (GET /properties/:id/map). */
@@ -2766,9 +2780,9 @@ export interface SharedView {
 }
 
 // ── Guest links (a QR code on a cabinet: what's in it, no account) ──────────
-/** What else a collection's link shows of each thing: these, or `field:<key>` for one of its template's or categories' details. */
+/** What else a link shows of each thing: these, or (a collection's) `field:<key>` for one of its template's or categories' details. */
 export const guestDetail = z.union([z.enum(["quantity", "brand", "model"]), z.string().regex(/^field:[a-z0-9_]{1,40}$/)]);
-const guestDetails = z.array(guestDetail).max(40).describe("For a collection: what else guests see of each thing — quantity, brand, model, field:<key> (GET /collections/{id}/guest-details lists its fields). Nothing else unless given");
+const guestDetails = z.array(guestDetail).max(40).describe("What else guests see of each thing: quantity, brand, model, and for a collection field:<key> (GET /collections/{id}/guest-details lists its fields). Nothing else unless given");
 const guestLabels = z.boolean().describe("For a place, a box or everything: scanning a label stuck on something in it, signed out, shows guests that box or place too (off unless given)");
 export const guestLinkInput = z
   .object({
@@ -2792,7 +2806,7 @@ export interface GuestLinkSummary {
   name: string;
   /** What it shows; null when that place, box or collection was removed (it then opens nothing). */
   area: { kind: "everything" } | { kind: "place" | "box" | "collection"; id: string; name: string } | null;
-  /** For a collection: what else guests see of each thing ("quantity", "brand", "model", "field:<key>"). */
+  /** What else guests see of each thing ("quantity", "brand", "model", and a collection's "field:<key>"). */
   details: string[];
   /** Labels on what it covers open for guests too. */
   labels: boolean;
@@ -2807,7 +2821,8 @@ export interface GuestLinkSummary {
 
 /** Whether guests can see a thing (or what's in a place or box), and through which links that are on. */
 export interface GuestAccess {
-  links: { id: string; name: string }[];
+  /** `area`: what each link shows ("Our garage" shows the garage this shelf is in). */
+  links: { id: string; name: string; area: GuestLinkSummary["area"] }[];
   /** Marked "Hide from guests" itself… */
   hidden: boolean;
   /** …or inside a box that is. */
@@ -2831,7 +2846,9 @@ export interface GuestView {
     photoId: string | null;
     /** Not in its place right now. */
     away: boolean;
-    /** What the household chose to show of a collection's things, and only that. */
+    /** Its note for guests. */
+    note?: string;
+    /** What the household chose to show of the things, and only that. */
     quantity?: number;
     make?: string;
     details?: { label: string; value: string }[];

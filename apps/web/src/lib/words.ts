@@ -193,3 +193,6 @@ const LIFESPAN_KIND: Record<string, MessageDescriptor> = {
 };
 /** "refrigerator" — a typical lifespan's kind, by its key (or the English name, for a key this build doesn't know). */
 export const lifespanKindWord = (key: string, english: string) => (key in LIFESPAN_KIND ? i18n._(LIFESPAN_KIND[key]!) : english);
+
+/** What a box or a place holds, under its name in a list: "3 things inside". */
+export const insideText = (count: number) => plural(count, { 0: "Empty", one: "# thing inside", other: "# things inside" });

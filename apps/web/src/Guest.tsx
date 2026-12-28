@@ -11,6 +11,7 @@ import type { GuestView } from "@ferret/shared";
 import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
+import { insideText } from "./lib/words";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Logo } from "./AuthLayout";
 import { api } from "./lib/api";
@@ -116,11 +117,12 @@ function Contents({ view: v, at, base, photoUrl }: { view: GuestView; at?: strin
     setLimit(PAGE);
     setLed(thing);
   };
+  const hereNote = v.things.find((it) => it.id === hereId)?.note;
   const searching = query.trim() !== "";
-  const found = v.things.filter((it) => matches([it.name, it.where, it.make, ...(it.details ?? []).map((d) => d.value)].filter(Boolean).join(" "), query));
+  const found = v.things.filter((it) => matches([it.name, it.where, it.make, it.note, ...(it.details ?? []).map((d) => d.value)].filter(Boolean).join(" "), query));
   const foundPlaces = searching ? (v.places ?? []).filter((p) => matches(p.name, query)) : [];
   const count = (id: string) => v.things.filter((it) => it.in === id).length + (v.places ?? []).filter((p) => p.in === id).length;
-  const inside = (id: string) => plural(count(id), { 0: "Empty", one: "# thing inside", other: "# things inside" });
+  const inside = (id: string) => insideText(count(id));
 
   const direct = v.things.filter((it) => (it.in ?? null) === hereId);
   const places = (v.places ?? []).filter((p) => p.in === hereId);
@@ -143,26 +145,26 @@ function Contents({ view: v, at, base, photoUrl }: { view: GuestView; at?: strin
   const list = searching || !byLevel ? found : loose;
   return (
     <>
-      <div className="flex flex-col gap-1">
-        {here && (
-          <nav aria-label={t`Where you are`}>
-            <ol className="flex flex-wrap items-center gap-x-1 text-sm">
-              {[{ id: null, name: v.name }, ...trail].map((l) => (
-                <li key={l.id ?? "top"} className="flex min-w-0 items-center gap-1">
-                  <a href={href(l.id)} onClick={() => go(null)} className="link link-primary tap min-w-0 break-words">
-                    {l.name}
-                  </a>
-                  <span className="icon-[tabler--chevron-right] size-4 shrink-0 text-base-content/70 rtl:rotate-180" aria-hidden="true" />
-                </li>
-              ))}
-            </ol>
-          </nav>
-        )}
-        <h1 className="text-2xl font-semibold break-words text-base-content">{here?.name ?? v.name}</h1>
-        {!byLevel && <p className="text-sm text-base-content/70">{plural(v.things.length, { one: "# thing here", other: "# things here" })}</p>}
-      </div>
-      {v.things.length > 1 && (
-        <div className="sticky top-0 z-10 -mx-4 bg-base-200/95 px-4 py-2 backdrop-blur-md">
+      {/* Stays put while the list scrolls: which box this is, what it's in, and the search. Not on a phone held sideways. */}
+      <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-col gap-2 bg-base-200/95 px-4 pt-3 pb-2 backdrop-blur-md [@media(max-height:30rem)]:static">
+        <div className="flex flex-col">
+          {here && (
+            <nav aria-label={t`Where you are`}>
+              <ol className="flex flex-wrap items-center gap-x-1 text-sm">
+                {[{ id: null, name: v.name }, ...trail].map((l) => (
+                  <li key={l.id ?? "top"} className="flex min-w-0 items-center gap-1">
+                    <a href={href(l.id)} onClick={() => go(null)} className="link link-primary tap min-w-0 break-words">
+                      {l.name}
+                    </a>
+                    <span className="icon-[tabler--chevron-right] size-4 shrink-0 text-base-content/70 rtl:rotate-180" aria-hidden="true" />
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          <h1 className="text-xl font-semibold break-words text-base-content">{here?.name ?? v.name}</h1>
+        </div>
+        {v.things.length > 1 && (
           <div className="input flex items-center gap-2">
             <span className="icon-[tabler--search] size-5 shrink-0 text-base-content/70" />
             <input
@@ -180,8 +182,10 @@ function Contents({ view: v, at, base, photoUrl }: { view: GuestView; at?: strin
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} // puts the phone's keyboard away
             />
           </div>
-        </div>
-      )}
+        )}
+      </div>
+      {!byLevel && <p className="text-sm text-base-content/70">{plural(v.things.length, { one: "# thing here", other: "# things here" })}</p>}
+      {hereNote && !searching && <p className="break-words whitespace-pre-line text-base-content/80">{hereNote}</p>}
       {searching && (
         <p role="status" className={found.length + foundPlaces.length ? "sr-only" : "text-base-content/70"}>
           {found.length + foundPlaces.length ? plural(found.length + foundPlaces.length, { one: "# found", other: "# found" }) : t`Nothing here matches "${ph({ query })}".`}
@@ -263,6 +267,7 @@ function Row({ it, photo, where, note, href, onGo, marked }: { it: Thing; photo:
         {it.details && it.details.length > 0 && (
           <span className="block text-sm break-words text-base-content/80">{it.details.map((d) => `${d.label}: ${d.value}`).join(" · ")}</span>
         )}
+        {it.note && <span className="block text-sm break-words whitespace-pre-line text-base-content/80">{it.note}</span>}
         {note && <span className="block text-sm text-base-content/80">{note}</span>}
         {where && (
           <span className="mt-0.5 flex items-start gap-1 text-sm break-words text-base-content/80">

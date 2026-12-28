@@ -701,6 +701,20 @@
       "when": 1798485366078,
       "tag": "0099_milky_agent_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "6",
+      "when": 1798491472304,
+      "tag": "0100_abandoned_blonde_phantom",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "6",
+      "when": 1798491997868,
+      "tag": "0101_moaning_serpent_society",
+      "breakpoints": true
     }
   ]
 }

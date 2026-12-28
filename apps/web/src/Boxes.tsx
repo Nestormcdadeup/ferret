@@ -8,7 +8,8 @@ import { nameCaps, typeInto } from "./lib/name-caps";
 import { NameHint } from "./NameField";
 import type { ItemListing, LabelTarget, OwnLabel } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useRef, useState } from "react";
+import { insideText } from "./lib/words";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { barcodeVariants, isProductBarcode } from "@ferret/shared/utils";
 import { api } from "./lib/api";
 import { useCanEdit } from "./lib/auth";
@@ -18,6 +19,7 @@ import { QrCode, labelUrl } from "./Labels";
 import { copyText } from "./lib/secure-context";
 import { Modal } from "./Modal";
 import { Scanner } from "./Scanner";
+import { Arrange, ArrangeButton } from "./Arrange";
 import { AlreadyInFerret, MoveHereButton } from "./MoveHere";
 import { AddFromPhotos } from "./PhotoAdd";
 import { t, ph } from "@lingui/core/macro";
@@ -42,6 +44,8 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
   // What's typed in the Add line: things already in Ferret by that name show under it, to put in (AlreadyInFerret).
   const [typed, setTyped] = useState("");
   const addForm = useRef<HTMLFormElement>(null);
+  const [arranging, setArranging] = useState(false);
+  useEffect(() => setArranging(false), [box.id]);
   const error = add.error ?? takeOut.error;
 
   function onAdd(e: FormEvent<HTMLFormElement>) {
@@ -60,13 +64,25 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
   const list = contents.data?.data ?? [];
   return (
     <section className="flex flex-col gap-3" aria-labelledby="box-contents">
-      <h2 id="box-contents" className="flex items-center gap-2 font-semibold text-base-content">
-        <span className="icon-[tabler--package] size-5 text-primary" />
-        <Trans>Inside</Trans>
-        {list.length > 0 && <span className="badge badge-soft badge-primary badge-sm">{list.length}</span>}
-      </h2>
+      {/* Stays under the bar while the list scrolls: which box this is, and what it's in — a garage has several "Top Drawer". */}
+      <div className="sticky top-15 z-[5] -mx-4 flex items-center gap-2 bg-base-200/95 px-4 py-1.5 backdrop-blur-md">
+        <span className="icon-[tabler--package] size-5 shrink-0 text-primary" />
+        <h2 id="box-contents" className="min-w-0 flex-1 font-semibold break-words text-base-content">
+          {box.container ? (
+            <Trans>
+              Inside <a href={itemHref(box.container.id)} className="link link-hover tap">{ph({ outer: box.container.name })}</a> › {ph({ name: box.name })}
+            </Trans>
+          ) : (
+            t`Inside ${ph({ name: box.name })}`
+          )}
+          {list.length > 0 && <span className="badge badge-soft badge-primary badge-sm ms-2 align-middle">{list.length}</span>}
+        </h2>
+        {canEdit && list.length > 1 && !arranging && (
+          <ArrangeButton onClick={() => setArranging(true)} />
+        )}
+      </div>
 
-      {canEdit && (
+      {canEdit && !arranging && (
         <div className="card">
           <div className="card-body gap-3 p-4">
             <form ref={addForm} className="flex flex-wrap gap-2" onSubmit={onAdd}>
@@ -108,7 +124,15 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
         </div>
       )}
 
-      {list.length === 0 ? (
+      {arranging ? (
+        <Arrange
+          things={list.map((it) => ({ id: it.id, name: it.name, icon: it.isContainer ? "icon-[tabler--package]" : "icon-[tabler--box]" }))}
+          save={(ids) => api.arrangeContents({ boxId: box.id }, ids)}
+          undo={box.contentsOrder ? t`Latest changes first again` : null}
+          onDone={async () => (await refresh(), setArranging(false))}
+          onCancel={() => setArranging(false)}
+        />
+      ) : list.length === 0 ? (
         <p className="text-sm text-base-content/70"><Trans>Empty.</Trans></p>
       ) : (
         <ul className="card divide-y divide-base-content/10">
@@ -126,7 +150,7 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
                   <span className="block truncate text-base-content">{it.name}</span>
                   <span className="block truncate text-xs text-base-content/70">
                     {[
-                      it.isContainer ? t`${ph({ contents: it.contents })} inside` : [it.brand, it.quantity !== 1 ? `×${it.quantity}` : null].filter(Boolean).join(" · "),
+                      it.isContainer ? insideText(it.contents) : [it.brand, it.quantity !== 1 ? `×${it.quantity}` : null].filter(Boolean).join(" · "),
                       lastSeenText(it.lastSeen, true),
                     ]
                       .filter(Boolean)

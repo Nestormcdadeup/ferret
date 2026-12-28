@@ -1605,7 +1605,7 @@ async function run(fn: () => Promise<unknown>) {
 
 /** An item as Claude sees it: its own fields (no bookkeeping, no empty ones) and where it's kept. */
 function itemView(it: Record<string, unknown> & { locationId: string | null }, paths: Map<string, string>) {
-  const { householdId: _h, createdBy: _c, deletedAt: _d, indexedAt: _i, awaySince, awayNote, awayKitId: _k, away: listed, ...fields } = it;
+  const { householdId: _h, createdBy: _c, deletedAt: _d, indexedAt: _i, contentsOrder: _o, awaySince, awayNote, awayKitId: _k, away: listed, ...fields } = it;
   // Away from its place (lib/away.ts): `location` is where it belongs and goes back; `away` is where it is instead.
   const kit = (listed as ItemListing["away"] | undefined)?.kit?.name;
   const away = awaySince ? compact({ since: awaySince instanceof Date ? awaySince.toISOString() : awaySince, note: awayNote as string | null, packedFor: kit }) : undefined;

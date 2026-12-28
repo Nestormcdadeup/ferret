@@ -188,7 +188,7 @@ export async function notDuplicate(v: Caller, x: string, y: string) {
 /** Fields a merge can fill on the one kept: empty there, from the other (or from the other wherever `take` says). */
 const MERGE_FIELDS = [
   "description", "brand", "model", "serialNumber", "barcode", "condition", "purchaseDate", "installedOn", "returnBy", "purchasePriceCents",
-  "valueCents", "replacementCents", "notes", "heir", "categoryId", "locationId", "containerItemId", "usageUnit", "minQuantity",
+  "valueCents", "replacementCents", "notes", "guestNote", "heir", "categoryId", "locationId", "containerItemId", "usageUnit", "minQuantity",
   "partOfItemId", "collectionNumber", "collectionLabel",
 ] as const;
 

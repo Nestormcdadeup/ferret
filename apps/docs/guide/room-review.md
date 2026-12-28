@@ -23,7 +23,7 @@ someone actually looked.
 
 ## Reviewing a room
 
-**Room review** (in the menu under Lists, or **Review this room** on a room's page) lists your places, starting with
+**Room review** (in the menu under Lists, or **Review this room** in the **⋯** menu on a room's page) lists your places, starting with
 the one checked longest ago: places never reviewed first, the fullest of those first. Open one and tap
 **Start the review**, then go through what's there:
 

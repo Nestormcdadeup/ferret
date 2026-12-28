@@ -36,6 +36,7 @@ import { useCanEdit } from "./lib/auth";
 import { categoryHref, itemHref, placeHref, tagHref, addedHref, roomScanHref } from "./lib/route";
 import { ORIGIN_HOW } from "./lib/origin";
 import { BoxContents, LabelBadge } from "./Boxes";
+import { WhereItIs } from "./Browse";
 import { GuestLine } from "./GuestLinks";
 import { flattenCategories, ItemTagsDialog, useCategories } from "./Catalog";
 import { mergeFields, useTemplates } from "./Templates";
@@ -399,24 +400,15 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
             {/* Its QR label (and any labels people brought), beside its name — like a room's. */}
             <LabelBadge target={{ itemId }} code={item.data.labelCode} ownLabels={item.data.ownLabels} name={item.data.name} householdId={householdId} barcode={item.data.barcode} />
           </div>
-          {item.data.container && (
-            <a href={itemHref(item.data.container.id)} className="tap link link-hover text-primary flex items-center gap-1 text-sm">
-              <span className="icon-[tabler--package] size-4 shrink-0" />
-              <Trans>In {ph({ name: item.data.container.name })}</Trans>
-            </a>
-          )}
-          {item.data.locationId && item.data.place ? (
-            <a href={placeHref(item.data.locationId)} className="tap link link-hover text-primary flex items-center gap-1 text-sm">
-              <span className="icon-[tabler--map-pin] size-4 shrink-0" />
-              {item.data.place}
-            </a>
+          {(item.data.locationId && item.data.place) || item.data.container ? (
+            <WhereItIs item={item.data} householdId={householdId} />
           ) : canEdit ? (
             <button type="button" className="tap link link-hover text-base-content/70 flex items-center gap-1 text-sm" onClick={() => setEditing(true)}>
               <span className="icon-[tabler--map-pin-question] size-4 shrink-0" />
               <Trans>Where is it kept? Add a place</Trans>
             </button>
           ) : null}
-          <GuestLine householdId={householdId} target={{ itemId }} name={item.data.name} holds={item.data.isContainer && !item.data.disposition && !item.data.wanted} changed={String(item.data.updatedAt)} />
+          <GuestLine householdId={householdId} target={{ itemId }} name={item.data.name} changed={String(item.data.updatedAt)} />
           <p className="text-base-content/70 text-sm">{details.join(" · ") || t`No details yet`}</p>
           {item.data.description && <p className="text-base-content/80 mt-1">{item.data.description}</p>}
           {item.data.serialNumber && (
@@ -436,6 +428,14 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
             )}
           />
           {item.data.notes && <p className="text-base-content/80 mt-2 whitespace-pre-line">{item.data.notes}</p>}
+          {item.data.guestNote && (
+            <p className="text-base-content/80 mt-2 flex items-start gap-1 text-sm">
+              <span className="icon-[tabler--message-user] mt-0.5 size-4 shrink-0" />
+              <span className="min-w-0 break-words whitespace-pre-line">
+                <Trans>For guests: {ph({ note: item.data.guestNote })}</Trans>
+              </span>
+            </p>
+          )}
           {(() => {
             // Something kept stocked ("keep at least") can be looked for on Amazon until it has a product link.
             const search = item.data.minQuantity != null && !item.data.disposition && amazonSite ? amazonSearchUrl(item.data, amazonSite) : null;

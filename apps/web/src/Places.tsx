@@ -363,7 +363,7 @@ function PropertyDialog({ property, onClose, onSaved }: { property?: Property; o
   );
 }
 
-function LocationDialog(props: {
+export function LocationDialog(props: {
   property: Property;
   parentId?: string;
   location?: LocationNode;

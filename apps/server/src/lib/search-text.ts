@@ -152,6 +152,7 @@ export function itemFields({ item: it, locationPath, categoryPath, categoryField
     ),
     it.description,
     it.notes,
+    it.guestNote && `Note for guests: ${it.guestNote}`,
     ...notes.map((n) => `Note (${n.on}): ${n.text.slice(0, 500)}`),
   ].filter(Boolean) as string[];
 }

@@ -6,8 +6,8 @@
 ![A room: the places inside it, a box to add things to, and the things kept there](/screenshots/room-dark.webp){.shot .dark-only}
 
 **Places** holds your **properties** — a home, a cabin, a storage unit — and inside each, rooms and the places in
-them, as deep as you like: *Highland House › Garage › Shelf 2*. Add, rename or move them from **Places**; a place can
-be removed once nothing is in it.
+them, as deep as you like: *Highland House › Garage › Shelf 2*. Add, rename or move them from **Places**, or
+from the **⋯** menu on a place's own page; a place can be removed once nothing is in it.
 
 A property can have its address, the year it was built and what it's worth. With an address, **Open in Maps** shows
 it, and Ferret can show a small map picture (if whoever runs Ferret has set up Apple Maps).
@@ -22,8 +22,8 @@ and so on. **Places** shows the same counts beside each place.
 ![The living room's page: Documents & photos with paint-colours.pdf, above the things in the room](/screenshots/place-files-dark.webp){.shot .dark-only}
 
 Some papers belong to the house rather than to a thing in it: the deed, the insurance policy, a home inspection report,
-the paint colours, photos of the wiring before the wall was closed up. Open the property or the room and tap **Add a
-document or photo** (or **Add** beside **Documents & photos** once it has some). They're kept encrypted like a thing's
+the paint colours, photos of the wiring before the wall was closed up. Open the property and tap **Add a
+document or photo**, or pick it in a room's **⋯** menu (or tap **Add** beside **Documents & photos** once it has some). They're kept encrypted like a thing's
 files and come with [Download everything](./download-everything). Removing a place or a property takes its files to
 [Recently deleted](./recently-deleted) with it.
 
@@ -38,6 +38,20 @@ A box, bin or case is an item marked **This is a box, bin or case**. Things go *
 they're wherever the box is: move the box to the attic and everything in it moves too.
 
 Box things up from an item's page (choose its box) or from the box (add what's in it).
+
+## Putting things in order {#arrange}
+
+Shelves from top to bottom, box 1 before box 2, the drawers of a toolbox as they really are: tap **Arrange**, move things with
+the arrows (or straight to the top), and tap **Save the order**. **Sort by name** puts Box 1 to Box 16 in order in one
+tap, to start from. You'll find it on:
+
+- **A property**, for its rooms.
+- **A room or any place**, for the places inside it (a rack's shelves), and separately for the boxes and things kept right there.
+- **A box**, for what's inside it.
+
+Places keep their order everywhere they're listed, and guests with a [guest link](./guest-links) see the same order. What
+you add later comes after what you arranged. To undo it, tap **Arrange** and then **By name again** (places) or **Latest
+changes first again** (boxes and things), which is how Ferret lists them until you arrange them.
 
 ## Moving something here
 
