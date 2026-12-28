@@ -8,10 +8,12 @@
  * Anything bigger (another app reacting to Ferret) is webhooks (Webhooks.tsx) — the help's Automating Ferret.
  */
 import type { AlertEvent, HouseholdAutomations } from "@ferret/shared";
+import { wordList } from "@ferret/shared/utils";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTags } from "./Catalog";
 import { PlacePicker } from "./Combobox";
 import { HelpLink } from "./HelpLink";
@@ -19,7 +21,7 @@ import { api } from "./lib/api";
 import { useCanEdit } from "./lib/auth";
 import { TIDY_NAMES_HREF } from "./lib/route";
 
-const SWITCHES: { key: Exclude<keyof HouseholdAutomations, "lendWeeks" | "suggestCapitals">; label: MessageDescriptor; hint: MessageDescriptor }[] = [
+const SWITCHES: { key: Exclude<keyof HouseholdAutomations, "lendWeeks" | "suggestCapitals" | "leaveWords">; label: MessageDescriptor; hint: MessageDescriptor }[] = [
   {
     key: "moveIsSeen",
     label: msg`Moving a thing counts as seeing it`,
@@ -122,11 +124,17 @@ export function NamesCard({ householdId, canManage }: { householdId: string; can
   const canEdit = useCanEdit(householdId);
   const settings = useQuery({ queryKey: ["household-settings", householdId], queryFn: api.householdSettings });
   const save = useMutation({
-    mutationFn: (suggestCapitals: boolean) => api.setHouseholdSettings({ automations: { suggestCapitals } }),
-    onSuccess: (data) => qc.setQueryData(["household-settings", householdId], data),
+    mutationFn: (automations: Partial<HouseholdAutomations>) => api.setHouseholdSettings({ automations }),
+    onSuccess: (data) => {
+      qc.setQueryData(["household-settings", householdId], data);
+      void qc.invalidateQueries({ queryKey: ["tidy-names", householdId] });
+    },
   });
+  /** The word list while it's being edited; null shows the saved one. */
+  const [words, setWords] = useState<string | null>(null);
   const a = settings.data?.automations;
   if (!a) return null;
+  const saved = a.leaveWords.join(", ");
   return (
     <section className="card" aria-labelledby="names-title">
       <div className="card-body gap-3">
@@ -136,7 +144,7 @@ export function NamesCard({ householdId, canManage }: { householdId: string; can
           <HelpLink page="guide/adding-things.html#suggest-capitals" label={t`Suggest capitals`} />
         </h2>
         <label className="flex cursor-pointer items-start gap-3">
-          <input type="checkbox" className="switch switch-primary mt-0.5" checked={a.suggestCapitals} disabled={!canManage || save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
+          <input type="checkbox" className="switch switch-primary mt-0.5" checked={a.suggestCapitals} disabled={!canManage || save.isPending} onChange={(e) => save.mutate({ suggestCapitals: e.target.checked })} />
           <span className="min-w-0">
             <span className="block font-medium">
               <Trans>Suggest capitals</Trans>
@@ -146,6 +154,40 @@ export function NamesCard({ householdId, canManage }: { householdId: string; can
             </span>
           </span>
         </label>
+        <form
+          className="flex flex-col gap-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate({ leaveWords: wordList(words ?? "") }, { onSuccess: () => setWords(null) });
+          }}
+        >
+          <label className="label-text" htmlFor="leave-words">
+            <Trans>Words to leave as typed</Trans>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <input
+              id="leave-words"
+              className="input min-w-0 flex-1 basis-48"
+              value={words ?? saved}
+              placeholder={t`of, the, mm`}
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby="leave-words-hint"
+              disabled={!canManage || save.isPending}
+              onChange={(e) => setWords(e.target.value)}
+            />
+            {words !== null && words !== saved && (
+              <button type="submit" className="btn btn-primary" disabled={save.isPending}>
+                <Trans>Save</Trans>
+              </button>
+            )}
+          </div>
+          <p id="leave-words-hint" className="text-sm text-base-content/70">
+            <Trans>Separate them with commas. Suggestions and Tidy names leave these words alone; a phone's keyboard may still capitalize them as you type.</Trans>
+          </p>
+        </form>
         {!canManage && (
           <p className="text-sm text-base-content/70">
             <Trans>The household's owner and admins change this.</Trans>

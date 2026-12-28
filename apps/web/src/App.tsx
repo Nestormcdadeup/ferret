@@ -881,7 +881,7 @@ function Screens({ householdName, householdId }: { householdName: string; househ
   const settings = useQuery({ queryKey: ["household-settings", householdId], queryFn: api.householdSettings, staleTime: 5 * 60_000 });
   const currency = settings.data?.currency ?? rememberedCurrency(householdId);
   showAmountsIn(currency, householdId);
-  suggestCapitals(settings.data?.automations.suggestCapitals === true);
+  suggestCapitals(settings.data?.automations.suggestCapitals === true, settings.data?.automations.leaveWords);
   return (
     // Big screens: the sidebar on the left (folded to icons, or open), each screen beside it.
     <HouseholdContext value={{ householdId, householdName }}>

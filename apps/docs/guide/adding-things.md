@@ -22,8 +22,12 @@ Names → Suggest capitals**. It's off to begin with. Then, when you name a thin
 - If a word still has none, **Use "Combination Wrench"** shows under the name. Tap it to use it, or carry on: Ferret
   saves what you typed.
 
-A word with a capital of its own (iQ3, USB) or that starts with a number (10mm) is left as it is. Ferret never changes a
-name by itself, and names from Claude, the API and imports are saved as they came.
+A word with a capital of its own (iQ3, USB) or that starts with a number (10mm) is left as it is. For other words you
+want left alone, like "of" or "mm", list them under **Words to leave as typed** on the same card, separated by commas:
+"box of cables" is then offered as "Box of Cables". Tidy names uses the list too. A phone's keyboard doesn't know it, so
+it may still start "Of" with a capital as you type.
+
+Ferret never changes a name by itself, and names from Claude, the API and imports are saved as they came.
 
 ### Tidy the names you have
 
@@ -31,7 +35,7 @@ name by itself, and names from Claude, the API and imports are saved as they cam
 names have words without a capital, each with its new name. It works whether or not Suggest capitals is on.
 
 1. Tick the ones to change, or **Select all**. Nothing is ticked to begin with.
-2. Correct a new name if you want it another way: "10 mm Socket" rather than "10 Mm Socket".
+2. Correct a new name if you want it another way: "LED Lamp" rather than "Led Lamp".
 3. **Rename** changes the ticked ones and leaves the rest. A thing's [history](./finding-things#a-thing-s-life) keeps its
    old name.
 

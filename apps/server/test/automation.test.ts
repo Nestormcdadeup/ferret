@@ -4,7 +4,7 @@
  */
 import type { AlertSetting, HouseholdSettings, ItemListing, Kit, LoanSummary, NameToTidy, TagSummary } from "@ferret/shared";
 import { addDays, today } from "@ferret/shared";
-import { capitalizeWords } from "@ferret/shared/utils";
+import { capitalizeWords, wordList } from "@ferret/shared/utils";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { member, pushSubscription } from "../src/db/schema";
@@ -172,10 +172,10 @@ describe("do it for us", () => {
   it("is all off until an owner or admin turns it on", async () => {
     const s = await setup();
     const ann = await s.user("ann");
-    expect((await settings(ann)).automations).toEqual({ moveIsSeen: false, lendWeeks: null, goneEndsOpen: false, restockIsPurchase: false, suggestCapitals: false });
+    expect((await settings(ann)).automations).toEqual({ moveIsSeen: false, lendWeeks: null, goneEndsOpen: false, restockIsPurchase: false, suggestCapitals: false, leaveWords: [] });
     const bob = await bobJoins(s, ann);
     expect((await turnOn(bob, { moveIsSeen: true })).status).toBe(403);
-    expect((await json<HouseholdSettings>(turnOn(ann, { moveIsSeen: true, lendWeeks: 3 }))).automations).toEqual({ moveIsSeen: true, lendWeeks: 3, goneEndsOpen: false, restockIsPurchase: false, suggestCapitals: false });
+    expect((await json<HouseholdSettings>(turnOn(ann, { moveIsSeen: true, lendWeeks: 3 }))).automations).toEqual({ moveIsSeen: true, lendWeeks: 3, goneEndsOpen: false, restockIsPurchase: false, suggestCapitals: false, leaveWords: [] });
     // Only what's sent changes.
     expect((await json<HouseholdSettings>(turnOn(ann, { lendWeeks: null }))).automations).toMatchObject({ moveIsSeen: true, lendWeeks: null });
     expect((await turnOn(ann, { lendWeeks: 0 })).status).toBe(422);
@@ -300,5 +300,32 @@ describe("do it for us", () => {
     ]);
     expect((await get(ann, drawer.id)).name).toBe("drawer 1 left");
     expect(await list(await s.user("bob"))).toEqual([]);
+  });
+
+  it("leaves the household's own words as typed, in suggestions and Tidy names", async () => {
+    const leave = wordList("of, the  mm,Of, e-bike,");
+    expect(leave).toEqual(["of", "the", "mm", "e-bike"]);
+    for (const [typed, offered] of [
+      ["box of cables", "Box of Cables"],
+      ["10 mm socket (the long one)", "10 mm Socket (the Long One)"],
+      ["Box Of cables", "Box Of Cables"], // a capital someone typed stays
+      ["top-of-stairs gate", "Top-of-Stairs Gate"],
+      ["e-bike charger", "e-bike Charger"],
+      ["office lamp", "Office Lamp"],
+    ] as const)
+      expect(capitalizeWords(typed, leave)).toBe(offered);
+
+    const s = await setup();
+    const ann = await s.user("ann");
+    for (const name of ["Box of Cables", "socket 10 mm"]) await ann.addItem({ name });
+    const list = async () => (await json<{ data: NameToTidy[] }>(ann.as("/api/v1/tidy-names"))).data.map((n) => n.suggested);
+    expect(await list()).toEqual(["Box Of Cables", "Socket 10 Mm"]);
+    expect((await json<HouseholdSettings>(turnOn(ann, { leaveWords: leave }))).automations).toMatchObject({ leaveWords: leave, suggestCapitals: false });
+    expect(await list()).toEqual(["Socket 10 mm"]);
+    // Another switch leaves the list; an empty one clears it.
+    expect((await json<HouseholdSettings>(turnOn(ann, { suggestCapitals: true }))).automations.leaveWords).toEqual(leave);
+    expect((await turnOn(ann, { leaveWords: ["two words"] })).status).toBe(422);
+    expect((await json<HouseholdSettings>(turnOn(ann, { leaveWords: [] }))).automations.leaveWords).toEqual([]);
+    expect(await list()).toEqual(["Box Of Cables", "Socket 10 Mm"]);
   });
 });

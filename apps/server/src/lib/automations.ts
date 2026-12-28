@@ -14,6 +14,7 @@
  *   was bought (lifespans and the insurance report read it).
  * - `suggestCapitals`: kept here with the rest, but nothing Ferret does by itself: the web app offers a name with
  *   capitals to tap (lib/name-caps.ts there). The server never changes a name.
+ * - `leaveWords`: the words that suggestion and Tidy names (lib/tidy-names.ts, switch or not) leave as typed.
  *
  * Wider automation (another app reacting to Ferret) is webhooks' job (lib/webhooks.ts); a person hearing about a
  * change is alerts' (lib/alerts.ts).
@@ -28,7 +29,7 @@ import { recordSighting } from "./sightings";
 import { todayFor } from "./household-time";
 import { inList } from "./sql";
 
-const OFF: HouseholdAutomations = { moveIsSeen: false, lendWeeks: null, goneEndsOpen: false, restockIsPurchase: false, suggestCapitals: false };
+const OFF: HouseholdAutomations = { moveIsSeen: false, lendWeeks: null, goneEndsOpen: false, restockIsPurchase: false, suggestCapitals: false, leaveWords: [] };
 
 export async function householdAutomations(db: Db, householdId: string): Promise<HouseholdAutomations> {
   const [row] = await db.select({ automations: householdSetting.automations }).from(householdSetting).where(eq(householdSetting.householdId, householdId));
@@ -39,6 +40,7 @@ export async function householdAutomations(db: Db, householdId: string): Promise
     goneEndsOpen: a.goneEndsOpen === true,
     restockIsPurchase: a.restockIsPurchase === true,
     suggestCapitals: a.suggestCapitals === true,
+    leaveWords: a.leaveWords ?? [],
   };
 }
 

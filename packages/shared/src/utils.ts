@@ -427,7 +427,21 @@ export function isBookThing(it: { barcode?: string | null; collectible?: { kind?
 
 /**
  * A capital on each word that has none of its own: "drawer 1 left" → "Drawer 1 Left". Words with a capital (iQ3, eBay,
- * USB) and words starting with a number (10mm) stay as typed; the parts of a hyphenated word count one by one.
+ * USB) and words starting with a number (10mm) stay as typed; the parts of a hyphenated word count one by one. So do
+ * the words in `leave` (the household's own: "of", "mm"), whatever punctuation is around them; one can be a whole
+ * hyphenated word ("e-bike").
  */
-export const capitalizeWords = (name: string) =>
-  name.replace(/[^\s\p{Pd}]+/gu, (word) => (/[\p{Lu}\p{Lt}]/u.test(word) ? word : word.replace(/^([^\p{L}\p{N}]*)(\p{Ll})/u, (_, before: string, first: string) => before + first.toUpperCase())));
+export function capitalizeWords(name: string, leave: readonly string[] = []) {
+  const bare = (word: string) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").toLowerCase();
+  const left = new Set(leave.map(bare));
+  const capitalize = (word: string) =>
+    left.has(bare(word)) || /[\p{Lu}\p{Lt}]/u.test(word) ? word : word.replace(/^([^\p{L}\p{N}]*)(\p{Ll})/u, (_, before: string, first: string) => before + first.toUpperCase());
+  return name.replace(/\S+/gu, (word) => (left.has(bare(word)) ? word : word.replace(/[^\p{Pd}]+/gu, capitalize)));
+}
+
+/** The words in a typed list ("of, the, mm"), split at commas or spaces; one written twice counts once. */
+export function wordList(text: string) {
+  const words = new Map<string, string>();
+  for (const word of text.split(/[\s,;،、，]+/u)) if (word && !words.has(word.toLowerCase())) words.set(word.toLowerCase(), word);
+  return [...words.values()];
+}

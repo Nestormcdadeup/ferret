@@ -6,9 +6,12 @@
 import { capitalizeWords } from "@ferret/shared/utils";
 
 let on = false;
+/** The household's words to leave as typed ("of", "mm"). A phone's keyboard doesn't know them. */
+let leave: readonly string[] = [];
 
-export const suggestCapitals = (suggest: boolean) => {
+export const suggestCapitals = (suggest: boolean, leaveWords: readonly string[] = []) => {
   on = suggest;
+  leave = leaveWords;
 };
 
 /** For `autoCapitalize` on a field that names a thing, place or category; undefined leaves the keyboard's own way. */
@@ -18,7 +21,7 @@ export const nameCaps = () => (on ? "words" : undefined);
 export function capitalsFor(typed: string) {
   const name = typed.trim();
   if (!on || name.length < 3 || name === "New item") return null;
-  const capitalized = capitalizeWords(name);
+  const capitalized = capitalizeWords(name, leave);
   return capitalized === name ? null : capitalized;
 }
 

@@ -3684,6 +3684,8 @@ export const householdAutomationsInput = z.object({
   restockIsPurchase: z.boolean().optional(),
   /** The app offers a name with a capital on each word ("Drawer 1 Left"), to tap. The server never changes a name. */
   suggestCapitals: z.boolean().optional(),
+  /** Words that suggestion and Tidy names leave as typed ("of", "mm"): the whole list, replacing the last one. */
+  leaveWords: z.array(z.string().trim().min(1).max(40).regex(/^[^\s,]+$/, "One word each")).max(200).optional(),
 });
 export interface HouseholdAutomations {
   moveIsSeen: boolean;
@@ -3691,6 +3693,7 @@ export interface HouseholdAutomations {
   goneEndsOpen: boolean;
   restockIsPurchase: boolean;
   suggestCapitals: boolean;
+  leaveWords: string[];
 }
 
 /** Settings → Household: only what's sent changes. */
