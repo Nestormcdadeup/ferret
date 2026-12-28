@@ -21,8 +21,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "./lib/api";
 import { authClient, passkeysSupported, useCanEdit, signOut } from "./lib/auth";
-import { findLocation, usePlaces } from "./lib/places";
-import { type Route, addedHref, scanRoomHref, walkthroughHref, HOME_HREF, ITEMS_HREF, PLACES_HREF, itemHref, categoryHref } from "./lib/route";
+import { findLocation, usePlaces, trailTo } from "./lib/places";
+import { type Route, addedHref, scanRoomHref, walkthroughHref, HOME_HREF, ITEMS_HREF, PLACES_HREF, itemHref, placeHref, categoryHref } from "./lib/route";
 import { useRoomScanOn } from "./lib/room-scan";
 import { useRouteName } from "./lib/route-name";
 import { HouseholdContext, useHousehold } from "./lib/household";
@@ -68,6 +68,14 @@ import { money, rememberedCurrency, toCents, showAmountsIn } from "./lib/money";
 import { t, ph, plural, msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
+
+/** Keeps `--bar-height` at the top bar's height (two rows on a phone, more with large text), for what sticks under it. */
+function measureBar(bar: HTMLElement | null) {
+  if (!bar) return;
+  const watch = new ResizeObserver(() => document.documentElement.style.setProperty("--bar-height", `${Math.floor(bar.getBoundingClientRect().height)}px`));
+  watch.observe(bar);
+  return () => watch.disconnect();
+}
 
 /** What's kept right in a place, to put in order: its boxes and loose things, but not what's in the boxes or on its shelves. */
 function ArrangePlace({ locationId, householdId, arranged, onDone, onCancel }: { locationId: string; householdId: string; arranged: boolean; onDone: () => Promise<void>; onCancel: () => void }) {
@@ -1139,6 +1147,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
   const places = usePlaces(householdId);
   const canEdit = useCanEdit(householdId);
   const place = locationId ? findLocation(places.data, locationId) : undefined;
+  const placeAbove = locationId ? trailTo(places.data, locationId)?.trail.at(-2) : undefined;
   const labels = useQuery({ queryKey: ["labels", householdId], queryFn: () => api.labels(), enabled: view.name === "place" });
   // Everything (not searching) has its own table, filters and pages.
   const everything = !query && view.name === "items";
@@ -1237,7 +1246,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
   return (
     <div className="min-h-dvh bg-base-200">
       {/* The top bar stays put: the logo, search and scan, the actions. On a phone the search is its own row under the logo. */}
-      <nav className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-300 bg-base-100/85 px-4 py-2.5 backdrop-blur-md sm:min-h-16 sm:flex-nowrap">
+      <nav ref={measureBar} className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-300 bg-base-100/85 px-4 py-2.5 backdrop-blur-md sm:min-h-16 sm:flex-nowrap">
         <a href={HOME_HREF} className="tap shrink-0 xl:hidden" aria-label={t`Ferret home`}>
           <Logo className="text-lg text-primary" />
         </a>
@@ -1536,9 +1545,19 @@ export function Home({ householdName, householdId, view }: { householdName: stri
 
             {items.isError && <div className="alert alert-soft alert-error">{items.error.message}</div>}
 
-            {view.name === "place" && !query && place && (place.node.children.length > 0 || canArrange) && (
-              <div className="flex min-h-9 items-center gap-2">
-                <h2 className="min-w-0 flex-1 font-semibold text-base-content"><Trans>Things kept here</Trans></h2>
+            {/* Stays under the bar while the list scrolls, like a box's (Boxes.tsx): which shelf this is, and what it's in. */}
+            {view.name === "place" && !query && place && (place.node.children.length > 0 || Boolean(items.data?.data.length)) && (
+              <div className="sticky top-(--bar-height) z-[5] -mx-4 flex min-h-9 items-center gap-2 bg-base-200/95 px-4 py-1.5 backdrop-blur-md">
+                <span className="icon-[tabler--map-pin] size-5 shrink-0 text-primary" />
+                <h2 className="min-w-0 flex-1 font-semibold break-words text-base-content">
+                  {placeAbove ? (
+                    <Trans>
+                      Kept in <a href={placeHref(placeAbove.id)} className="link link-hover tap">{ph({ outer: placeAbove.name })}</a> › {ph({ name: place.node.name })}
+                    </Trans>
+                  ) : (
+                    t`Kept in ${ph({ name: place.node.name })}`
+                  )}
+                </h2>
                 {canArrange && !arranging && <ArrangeButton onClick={() => setArranging(true)} />}
               </div>
             )}

@@ -16,6 +16,9 @@ Open a property or a room to see what's in it, with the places inside it as tile
 in the places inside it — *12 things (3 here)* means 3 are kept in the room itself and 9 on its shelves, in its closets
 and so on. **Places** shows the same counts beside each place.
 
+In a long list, the name of the place or the box, and what it's in, stay at the top while you scroll: *Kept in Rack › Shelf 2*,
+*Inside Rolling toolbox › Top Drawer*. Tap the first name to go up to it.
+
 ### Documents and photos of a place {#files}
 
 ![The living room's page: Documents & photos with paint-colours.pdf, above the things in the room](/screenshots/place-files-light.webp){.shot .light-only}
