@@ -29,7 +29,7 @@ export function Guest({ token }: { token: string }) {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const v = view.data;
-  const found = v?.things.filter((it) => matches(`${it.name} ${it.where ?? ""}`, query)) ?? [];
+  const found = v?.things.filter((it) => matches([it.name, it.where, it.make, ...(it.details ?? []).map((d) => d.value)].filter(Boolean).join(" "), query)) ?? [];
   return (
     <div className="min-h-dvh bg-base-200">
       <nav className="navbar border-b border-base-300 bg-base-100 px-4">
@@ -98,7 +98,14 @@ export function Guest({ token }: { token: string }) {
                       </span>
                     )}
                     <span className="min-w-0">
-                      <span className="block font-medium break-words text-base-content">{it.name}</span>
+                      <span className="block font-medium break-words text-base-content">
+                        {it.name}
+                        {it.quantity != null && it.quantity > 1 && <span className="ms-2 font-normal text-base-content/80">×{it.quantity}</span>}
+                      </span>
+                      {it.make && <span className="block text-sm break-words text-base-content/80">{it.make}</span>}
+                      {it.details && it.details.length > 0 && (
+                        <span className="block text-sm break-words text-base-content/80">{it.details.map((d) => `${d.label}: ${d.value}`).join(" · ")}</span>
+                      )}
                       {it.where && (
                         <span className="mt-0.5 flex items-start gap-1 text-sm break-words text-base-content/80">
                           <span className="icon-[tabler--map-pin] mt-0.5 size-4 shrink-0 text-primary" />

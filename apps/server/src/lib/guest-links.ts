@@ -1,10 +1,11 @@
 /**
  * Guest links: a QR code on a cabinet that shows whoever scans it what's in there — no account, no session, read-only.
- * As many as a household likes, each with a name and one area: a place (and everything inside it), a box, or
- * everything. Made by owners and admins (a real sign-in). Unlike share links (lib/shares.ts) they don't run out — they're
+ * As many as a household likes, each with a name and one area: a place (and everything inside it), a box, a
+ * collection (what's owned of it, wherever it's kept), or everything. Made by owners and admins (a real sign-in). Unlike share links (lib/shares.ts) they don't run out — they're
  * printed — but each can be turned off and on again, or given a new code (the old one stops at once).
  *
- * **A guest sees a thing's name, its photo and where it is, and nothing else.** So:
+ * **A guest sees a thing's name, its photo and where it is, and nothing else** — but for a collection's link, the details
+ * its maker ticked (how many, make, its template's fields; none to start with). So:
  * - `GuestView` is built field by field, never from an ItemListing: a new item field can't end up in it.
  * - Searching happens in the guest's browser, over what's already on the page. A search here would also match notes and
  *   serial numbers, and so tell a guest about them.
@@ -13,10 +14,11 @@
  * - Things marked `hiddenFromGuests`, and whatever is inside a hidden box, are left out; so are gone and wanted things, and what
  *   nobody has named yet.
  */
-import type { GuestAccess, GuestLinkInput, GuestLinkPatch, GuestLinkSummary, GuestView } from "@ferret/shared";
+import type { CategoryField, GuestAccess, GuestLinkInput, GuestLinkPatch, GuestLinkSummary, GuestView } from "@ferret/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { attachment, guestLink, item, location, property, user } from "../db/schema";
+import { attachment, collection, guestLink, item, location, property, user } from "../db/schema";
+import { categoryInfo } from "./catalog";
 import type { FileStore } from "./files";
 import { householdLocale } from "./household-time";
 import { type Caller, descendants, insideOf, itemScope, listLocations, logActivity, notFound } from "./inventory";
@@ -25,20 +27,25 @@ import { PHOTO_ORDER } from "./photo-order";
 import { featureOn, requireFeature } from "./plan";
 import { hashToken, newToken } from "./shares";
 import { inList } from "./sql";
+import { listTemplates } from "./templates";
 
 type Row = typeof guestLink.$inferSelect;
 const sealLabel = (id: string) => `guest:${id}`;
 
-const thing = { id: item.id, name: item.name, locationId: item.locationId, containerItemId: item.containerItemId, hidden: item.hiddenFromGuests, awaySince: item.awaySince, missingSince: item.missingSince };
+const thing = { id: item.id, name: item.name, locationId: item.locationId, containerItemId: item.containerItemId, collectionId: item.collectionId, hidden: item.hiddenFromGuests, awaySince: item.awaySince, missingSince: item.missingSince };
 
 // ── Managing them ───────────────────────────────────────────────────────────
 
-/** What a link shows, by name — null when that place or box is no longer there. */
-async function areaOf(v: Caller, r: Pick<Row, "locationId" | "itemId" | "everything">): Promise<GuestLinkSummary["area"]> {
+/** What a link shows, by name — null when that place, box or collection is no longer there. */
+async function areaOf(v: Caller, r: Pick<Row, "locationId" | "itemId" | "collectionId" | "everything">): Promise<GuestLinkSummary["area"]> {
   if (r.everything) return { kind: "everything" };
   if (r.locationId) {
     const [l] = await v.db.select({ id: location.id, name: location.name }).from(location).where(and(eq(location.id, r.locationId), eq(location.householdId, v.householdId), isNull(location.deletedAt)));
     return l ? { kind: "place", ...l } : null;
+  }
+  if (r.collectionId) {
+    const [c] = await v.db.select({ id: collection.id, name: collection.name }).from(collection).where(and(eq(collection.id, r.collectionId), eq(collection.householdId, v.householdId), isNull(collection.deletedAt)));
+    return c ? { kind: "collection", ...c } : null;
   }
   if (!r.itemId) return null;
   const [box] = await v.db.select({ id: item.id, name: item.name }).from(item).where(and(eq(item.id, r.itemId), eq(item.isContainer, true), itemScope(v)));
@@ -50,6 +57,7 @@ async function summary(v: Caller, files: FileStore, r: Row, by: string | null): 
     id: r.id,
     name: r.name,
     area: await areaOf(v, r),
+    details: r.details ?? [],
     on: r.on,
     token: await files.open(v.householdId, sealLabel(r.id), r.tokenSealed),
     createdAt: r.createdAt.toISOString(),
@@ -79,8 +87,8 @@ export async function listGuestLinks(v: Caller, files: FileStore) {
 
 export async function createGuestLink(v: Caller, files: FileStore, input: GuestLinkInput) {
   await requireFeature(v, "shareLinks");
-  const area = { everything: input.everything === true, locationId: input.locationId ?? null, itemId: input.itemId ?? null };
-  if (!(await areaOf(v, area))) throw notFound(area.itemId ? "Box" : "Place");
+  const area = { everything: input.everything === true, locationId: input.locationId ?? null, itemId: input.itemId ?? null, collectionId: input.collectionId ?? null };
+  if (!(await areaOf(v, area))) throw notFound(area.itemId ? "Box" : area.collectionId ? "Collection" : "Place");
   const id = crypto.randomUUID();
   const token = newToken();
   await v.db.insert(guestLink).values({
@@ -88,6 +96,7 @@ export async function createGuestLink(v: Caller, files: FileStore, input: GuestL
     householdId: v.householdId,
     name: input.name,
     ...area,
+    details: area.collectionId ? (input.details ?? []) : null,
     tokenHash: await hashToken(token),
     tokenSealed: await files.seal(v.householdId, sealLabel(id), token),
     createdBy: v.userId,
@@ -96,12 +105,12 @@ export async function createGuestLink(v: Caller, files: FileStore, input: GuestL
   return linkOf(v, files, id);
 }
 
-/** Rename it, or turn it off and on: the printed code stays good. */
+/** Rename it, change what a collection's shows, or turn it off and on: the printed code stays good. */
 export async function updateGuestLink(v: Caller, files: FileStore, id: string, input: GuestLinkPatch) {
   const [was] = await v.db.select().from(guestLink).where(linkIn(v, id));
   if (!was) throw notFound("Guest link");
   if (input.on && !was.on) await requireFeature(v, "shareLinks");
-  await v.db.update(guestLink).set({ name: input.name ?? was.name, on: input.on ?? was.on }).where(linkIn(v, id));
+  await v.db.update(guestLink).set({ name: input.name ?? was.name, on: input.on ?? was.on, details: was.collectionId ? (input.details ?? was.details) : null }).where(linkIn(v, id));
   if (input.on !== undefined && input.on !== was.on) await logActivity(v, "guest.update", id, `Turned ${input.on ? "on" : "off"} a guest link: ${input.name ?? was.name}`);
   return linkOf(v, files, id);
 }
@@ -123,6 +132,23 @@ export async function deleteGuestLink(v: Caller, id: string) {
   const [row] = await v.db.delete(guestLink).where(linkIn(v, id)).returning({ name: guestLink.name });
   if (!row) throw notFound("Guest link");
   await logActivity(v, "guest.delete", id, `Removed a guest link: ${row.name}`);
+}
+
+/** The details a collection's link can show: the fields of its template, and of its things' templates and categories. */
+export async function guestDetailFields(v: Caller, collectionId: string): Promise<CategoryField[]> {
+  const [c] = await v.db.select({ templateId: collection.templateId }).from(collection).where(and(eq(collection.id, collectionId), eq(collection.householdId, v.householdId), isNull(collection.deletedAt)));
+  if (!c) throw notFound("Collection");
+  const [kinds, templates, categories] = await Promise.all([
+    v.db.selectDistinct({ templateId: item.templateId, categoryId: item.categoryId }).from(item).where(and(itemScope(v), eq(item.collectionId, collectionId))),
+    listTemplates(v),
+    categoryInfo(v),
+  ]);
+  const templateIds = [c.templateId, ...kinds.map((k) => k.templateId)];
+  const all = [
+    ...templateIds.flatMap((id) => templates.find((tpl) => tpl.id === id)?.fields ?? []),
+    ...kinds.flatMap((k) => (k.categoryId ? (categories.get(k.categoryId)?.fields ?? []) : [])),
+  ];
+  return [...new Map(all.reverse().map((f) => [f.key, f])).values()].reverse(); // the first of each key
 }
 
 // ── What's in reach of one ──────────────────────────────────────────────────
@@ -148,16 +174,17 @@ async function boxesAbove(v: Caller, containerItemId: string | null) {
   return boxes;
 }
 
-const covers = (g: Pick<Row, "everything" | "locationId" | "itemId">, placeIds: string[], boxIds: string[]) =>
-  g.everything || (g.locationId != null && placeIds.includes(g.locationId)) || (g.itemId != null && boxIds.includes(g.itemId));
+const covers = (g: Pick<Row, "everything" | "locationId" | "itemId" | "collectionId">, placeIds: string[], boxIds: string[], collectionId: string | null) =>
+  g.everything || (g.collectionId != null && g.collectionId === collectionId) || (g.locationId != null && placeIds.includes(g.locationId)) || (g.itemId != null && boxIds.includes(g.itemId));
 
 /**
- * Whether guests can see a thing, and through which links (its page says so) — or, for a box or a place, what's in it.
+ * Whether guests can see a thing, and through which links (its page says so) — or, for a box, a place or a collection, what's in it.
  * Names only: the links themselves are for owners and admins.
  */
-export async function guestAccess(v: Caller, target: { itemId: string } | { locationId: string }): Promise<GuestAccess> {
+export async function guestAccess(v: Caller, target: { itemId: string } | { locationId: string } | { collectionId: string }): Promise<GuestAccess> {
   const none = { links: [], hidden: false, hiddenIn: null };
-  let placeIds: string[];
+  let placeIds: string[] = [];
+  let collectionId: string | null = null;
   let boxIds: string[] = [];
   let hidden = false;
   let hiddenIn: GuestAccess["hiddenIn"] = null;
@@ -172,13 +199,17 @@ export async function guestAccess(v: Caller, target: { itemId: string } | { loca
     // A box's own link shows what's in it.
     boxIds = [...(it.isContainer ? [it.id] : []), ...boxes.map((b) => b.id)];
     placeIds = await placesAbove(v, it.locationId);
+    collectionId = it.collectionId;
+  } else if ("collectionId" in target) {
+    if (!(await areaOf(v, { everything: false, locationId: null, itemId: null, collectionId: target.collectionId }))) throw notFound("Collection");
+    collectionId = target.collectionId;
   } else {
     placeIds = await placesAbove(v, target.locationId);
     if (!placeIds.length) throw notFound("Location");
   }
   if (!(await featureOn(v, "shareLinks"))) return { links: [], hidden, hiddenIn };
   const links = await v.db.select().from(guestLink).where(and(eq(guestLink.householdId, v.householdId), eq(guestLink.on, true))).orderBy(guestLink.name);
-  return { links: links.filter((g) => covers(g, placeIds, boxIds)).map((g) => ({ id: g.id, name: g.name })), hidden, hiddenIn };
+  return { links: links.filter((g) => covers(g, placeIds, boxIds, collectionId)).map((g) => ({ id: g.id, name: g.name })), hidden, hiddenIn };
 }
 
 /** What only paper and labels have: a photo the AI read any of these from isn't a picture of the thing. */
@@ -214,7 +245,7 @@ export async function openGuestLink(deps: Caller["deps"], token: string) {
   const off = () => new HTTPException(410, { message: "This code is turned off right now" });
   if (!link.on || !(await featureOn({ deps, householdId: link.householdId }, "shareLinks"))) throw off();
   const v: Caller = { deps, db: deps.db, householdId: link.householdId, userId: link.createdBy ?? "", ...(await householdLocale(deps.db, link.householdId)), via: "web" };
-  if (!(await areaOf(v, link))) throw gone(); // the place or box was removed
+  if (!(await areaOf(v, link))) throw gone(); // the place, box or collection was removed
   return { link, v };
 }
 
@@ -227,10 +258,18 @@ async function thingsShown(v: Caller, g: Row) {
     if (!box || box.hidden || (await boxesAbove(v, box.containerItemId)).some((b) => b.hidden)) return [];
     where.push(inList(item.id, await insideOf(v, g.itemId)));
   }
-  const rows = await v.db.select(thing).from(item).where(and(...where)).orderBy(sql`${item.name} collate nocase`);
-  const byId = new Map(rows.map((r) => [r.id, r]));
+  if (g.collectionId) where.push(eq(item.collectionId, g.collectionId));
+  const rows = await v.db
+    .select({ ...thing, quantity: item.quantity, brand: item.brand, model: item.model, customFields: item.customFields })
+    .from(item)
+    .where(and(...where))
+    // A collection in its own order (volumes), then by name.
+    .orderBy(...(g.collectionId ? [sql`${item.collectionNumber} is null`, item.collectionNumber] : []), sql`${item.name} collate nocase`);
+  // The boxes they're in: a collection's things are in boxes that aren't part of it.
+  const boxes = g.collectionId ? await v.db.select(thing).from(item).where(and(itemScope(v), eq(item.isContainer, true))) : rows;
+  const byId = new Map(boxes.map((r) => [r.id, r]));
   const boxesOf = (r: (typeof rows)[number]) => {
-    const boxes: (typeof rows)[number][] = [];
+    const boxes: { id: string; name: string; hidden: boolean; containerItemId: string | null }[] = [];
     for (let at = byId.get(r.containerItemId ?? ""); at && !boxes.includes(at); at = byId.get(at.containerItemId ?? "")) boxes.push(at);
     return boxes;
   };
@@ -241,12 +280,13 @@ async function thingsShown(v: Caller, g: Row) {
 export async function guestView(v: Caller, g: Row): Promise<GuestView> {
   const things = await thingsShown(v, g);
   const ids = things.map((r) => r.id);
-  const [pictures, places, properties, loans, area] = await Promise.all([
+  const [pictures, places, properties, loans, area, fields] = await Promise.all([
     picturesOf(v, ids),
     listLocations(v),
     v.db.select({ id: property.id, name: property.name }).from(property).where(and(eq(property.householdId, v.householdId), isNull(property.deletedAt))),
     ids.length ? openLoansFor(v, ids) : new Map<string, { direction: string }>(),
     areaOf(v, g),
+    g.collectionId ? guestDetailFields(v, g.collectionId) : [],
   ]);
 
   // Where it is, from the link's area inwards: on the garage's page, "Cabinet › Drawer 2 › Red box".
@@ -259,13 +299,16 @@ export async function guestView(v: Caller, g: Row): Promise<GuestView> {
     while (at && at.id !== g.locationId && !seen.has(at.id)) {
       seen.add(at.id);
       names.unshift(at.name);
-      if (!at.parentId && g.everything && properties.length > 1) names.unshift(propertyName.get(at.propertyId) ?? "");
+      if (!at.parentId && (g.everything || g.collectionId) && properties.length > 1) names.unshift(propertyName.get(at.propertyId) ?? "");
       at = placeById.get(at.parentId ?? "");
     }
     return names.filter(Boolean);
   };
   await v.db.update(guestLink).set({ views: sql`${guestLink.views} + 1`, lastViewedAt: new Date() }).where(eq(guestLink.id, g.id));
-  const areaName = area && "name" in area ? area.name : null;
+  const areaName = area && "name" in area && area.kind !== "collection" ? area.name : null;
+  // Only what was ticked, and only for a collection's link.
+  const shows = new Set(g.collectionId ? g.details : []);
+  const extras = fields.filter((f) => shows.has(`field:${f.key}`));
   return {
     name: g.name,
     things: things.map((r) => ({
@@ -275,6 +318,14 @@ export async function guestView(v: Caller, g: Row): Promise<GuestView> {
       photoId: pictures.get(r.id)?.id ?? null,
       // Not where it belongs just now: packed or lent out, or nobody can find it. Not why, or who has it.
       away: r.awaySince != null || r.missingSince != null || loans.get(r.id)?.direction === "lent",
+      ...(shows.has("quantity") && { quantity: r.quantity }),
+      ...((shows.has("brand") || shows.has("model")) && { make: [shows.has("brand") && r.brand, shows.has("model") && r.model].filter(Boolean).join(" ") }),
+      ...(extras.length > 0 && {
+        details: extras.flatMap((f) => {
+          const value = r.customFields?.[f.key];
+          return value == null || value === "" ? [] : [{ label: f.label, value: f.unit ? `${value} ${f.unit}` : String(value) }];
+        }),
+      }),
     })),
   };
 }
@@ -290,7 +341,7 @@ export async function guestPhoto(v: Caller, g: Row, attachmentId: string) {
   const [it] = await v.db.select(thing).from(item).where(and(eq(item.id, file.itemId), itemScope(v)));
   if (!it || it.hidden || it.name === PLACEHOLDER) throw none();
   const boxes = await boxesAbove(v, it.containerItemId);
-  if (boxes.some((b) => b.hidden) || !covers(g, g.locationId ? await placesAbove(v, it.locationId) : [], boxes.map((b) => b.id))) throw none();
+  if (boxes.some((b) => b.hidden) || !covers(g, g.locationId ? await placesAbove(v, it.locationId) : [], boxes.map((b) => b.id), it.collectionId)) throw none();
   const picture = (await picturesOf(v, [it.id])).get(it.id);
   if (picture?.id !== file.id) throw none();
   return { householdId: v.householdId, key: picture.key };

@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import { CustomFieldInputs } from "./Catalog";
 import { Pager } from "./Everything";
+import { GuestLine } from "./GuestLinks";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
 import { typeInto } from "./lib/name-caps";
@@ -251,6 +252,7 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
                 {pct !== null && <Stat label={t`Complete`} value={`${pct}%`} />}
               </dl>
               {pct !== null && <Completion percent={pct} className="h-2" />}
+              <GuestLine householdId={householdId} target={{ collectionId: id }} name={c.name} holds />
             </div>
           </section>
         )}

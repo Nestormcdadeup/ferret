@@ -39,6 +39,11 @@ Removing a collection keeps the things you own (just not in a collection any mor
 
 Claude can see your collections too: *"which Morgan dollars am I still missing?"*, *"add the 1884-O to my Morgans."*
 
+## Showing it to someone
+
+**New guest link…** on the collection makes a QR code and a link that show what you have in it, without an account — see
+[Guest links](./guest-links).
+
 ## A book or comic series
 
 ![The series panel: 48 Discworld books on Hardcover, You have 2 of 48, Tell me when a new one comes out, and the missing ones with Want](/screenshots/series-light.webp){.shot .light-only}

@@ -2766,25 +2766,32 @@ export interface SharedView {
 }
 
 // ── Guest links (a QR code on a cabinet: what's in it, no account) ──────────
+/** What else a collection's link shows of each thing: these, or `field:<key>` for one of its template's or categories' details. */
+export const guestDetail = z.union([z.enum(["quantity", "brand", "model"]), z.string().regex(/^field:[a-z0-9_]{1,40}$/)]);
+const guestDetails = z.array(guestDetail).max(40).describe("For a collection: what else guests see of each thing — quantity, brand, model, field:<key> (GET /collections/{id}/guest-details lists its fields). Nothing else unless given");
 export const guestLinkInput = z
   .object({
     /** Shown to guests, at the top of the page: "Garage cabinet". */
     name: z.string().trim().min(1).max(80),
-    /** One of these: a place (and everything inside it), a box (an item id), or everything. */
+    /** One of these: a place (and everything inside it), a box (an item id), a collection (what's owned of it, wherever it is), or everything. */
     locationId: z.string().min(1).max(64).optional().nullable(),
     itemId: z.string().min(1).max(64).optional().nullable(),
+    collectionId: z.string().min(1).max(64).optional().nullable(),
     everything: z.boolean().optional(),
+    details: guestDetails.optional(),
   })
-  .refine((g) => [g.locationId, g.itemId, g.everything].filter(Boolean).length === 1, { message: "Which place or box — or everything?", path: ["locationId"] });
+  .refine((g) => [g.locationId, g.itemId, g.collectionId, g.everything].filter(Boolean).length === 1, { message: "Which place, box or collection — or everything?", path: ["locationId"] });
 export type GuestLinkInput = z.infer<typeof guestLinkInput>;
-export const guestLinkPatch = z.object({ name: z.string().trim().min(1).max(80), on: z.boolean() }).partial();
+export const guestLinkPatch = z.object({ name: z.string().trim().min(1).max(80), on: z.boolean(), details: guestDetails }).partial();
 export type GuestLinkPatch = z.infer<typeof guestLinkPatch>;
 
 export interface GuestLinkSummary {
   id: string;
   name: string;
-  /** What it shows; null when that place or box was removed (it then opens nothing). */
-  area: { kind: "everything" } | { kind: "place" | "box"; id: string; name: string } | null;
+  /** What it shows; null when that place, box or collection was removed (it then opens nothing). */
+  area: { kind: "everything" } | { kind: "place" | "box" | "collection"; id: string; name: string } | null;
+  /** For a collection: what else guests see of each thing ("quantity", "brand", "model", "field:<key>"). */
+  details: string[];
   on: boolean;
   /** Its page is `/#/g/<token>` on whichever address Ferret is opened at. */
   token: string;
@@ -2814,6 +2821,10 @@ export interface GuestView {
     photoId: string | null;
     /** Not in its place right now. */
     away: boolean;
+    /** What the household chose to show of a collection's things, and only that. */
+    quantity?: number;
+    make?: string;
+    details?: { label: string; value: string }[];
   }[];
 }
 

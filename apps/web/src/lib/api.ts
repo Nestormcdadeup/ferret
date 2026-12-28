@@ -50,6 +50,7 @@ import type { InboxCreate, InboxEntry, ItemImportCheck, ItemImportResult, ItemSh
   LoanKeep,
   LoanSummary,
   SharedView,
+  CategoryField,
   GuestAccess,
   GuestLinkInput,
   GuestLinkPatch,
@@ -758,7 +759,9 @@ export const api = {
   updateGuestLink: (id: string, patch: GuestLinkPatch) => request<GuestLinkSummary>(`/guest-links/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
   replaceGuestLink: (id: string) => request<GuestLinkSummary>(`/guest-links/${id}/replace`, { method: "POST" }),
   deleteGuestLink: (id: string) => request<void>(`/guest-links/${id}`, { method: "DELETE" }),
-  guestAccess: (of: { itemId: string } | { locationId: string }) => request<GuestAccess>("itemId" in of ? `/items/${of.itemId}/guest-access` : `/locations/${of.locationId}/guest-access`),
+  guestAccess: (of: { itemId: string } | { locationId: string } | { collectionId: string }) =>
+    request<GuestAccess>("itemId" in of ? `/items/${of.itemId}/guest-access` : "locationId" in of ? `/locations/${of.locationId}/guest-access` : `/collections/${of.collectionId}/guest-access`),
+  guestDetails: (collectionId: string) => request<{ data: CategoryField[] }>(`/collections/${collectionId}/guest-details`),
   guest: (token: string) => request<GuestView>(`/guest/${token}`),
   guestPhotoUrl: (token: string, id: string) => `/api/v1/guest/${token}/photos/${id}`,
   shared: (token: string) => request<SharedView>(`/shared/${token}`),

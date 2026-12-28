@@ -1,17 +1,18 @@
 /**
- * Guest links (server: lib/guest-links.ts): a QR code to print that shows a guest what's in a place, a box, or
- * everywhere. What opens: Guest.tsx.
+ * Guest links (server: lib/guest-links.ts): a QR code to print that shows a guest what's in a place, a box or a
+ * collection, or everywhere. What opens: Guest.tsx.
  * - GuestLine, on a thing's, box's or place's page: whether guests can see it and through which links, Hide from guests,
  *   and (owners and admins, on a place or box) making a link.
  * - GuestLinksCard (Settings → Household): all of them.
  * - GuestLinkDialog: one link — its code, copy, print, on/off, a new code, remove. GuestCode (#/guest-code/:id) prints it.
  * The code holds the address Ferret is open at right now: that's the one that works from here.
  */
-import type { GuestLinkInput, GuestLinkSummary } from "@ferret/shared";
+import type { GuestLinkInput, GuestLinkPatch, GuestLinkSummary } from "@ferret/shared";
 import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { useCollections } from "./Collections";
 import { PlacePicker } from "./Combobox";
 import { HelpLink } from "./HelpLink";
 import { QrCode } from "./Labels";
@@ -27,7 +28,7 @@ import { useCanShare } from "./Shares";
 const HELP = "guide/guest-links.html";
 export const guestUrl = (token: string) => `${window.location.origin}/#/g/${token}`;
 
-type Target = { itemId: string } | { locationId: string };
+type Target = { itemId: string } | { locationId: string } | { collectionId: string };
 
 function useGuestLinks(householdId: string) {
   return useQuery({ queryKey: ["guest-links", householdId], queryFn: api.guestLinks, enabled: useCanShare(householdId) });
@@ -46,7 +47,7 @@ export function GuestLine({ householdId, target, name, holds, changed }: { house
   const canManage = useCanShare(householdId);
   const canEdit = useCanEdit(householdId);
   const qc = useQueryClient();
-  const id = "itemId" in target ? target.itemId : target.locationId;
+  const id = "itemId" in target ? target.itemId : "locationId" in target ? target.locationId : target.collectionId;
   const access = useQuery({ queryKey: ["guest-access", householdId, id, changed], queryFn: () => api.guestAccess(target), placeholderData: (was) => was });
   const [open, setOpen] = useState<{ id: string } | "new" | null>(null);
   const hide = useMutation({
@@ -79,7 +80,7 @@ export function GuestLine({ householdId, target, name, holds, changed }: { house
         <span className="flex min-w-0 items-start gap-1 text-base-content/80">
           <span className="icon-[tabler--eye] mt-0.5 size-4 shrink-0" />
           <span className="min-w-0 break-words">
-            {isItem && !holds ? t`Guests can see this:` : t`Guests can see what's here:`}{" "}
+            {isItem && !holds ? t`Guests can see this:` : "collectionId" in target ? t`Guests can see this collection:` : t`Guests can see what's here:`}{" "}
             {a.links.map((l, i) => (
               <span key={l.id}>
                 {i > 0 && ", "}
@@ -129,7 +130,7 @@ export function GuestLinksCard({ householdId }: { householdId: string }) {
           <HelpLink page={HELP} label={t`Guest links`} />
         </h2>
         <p className="text-sm text-base-content/70">
-          <Trans>A QR code for a cabinet, a box or a room: a guest scans it and sees what's in there, without an account. They see names, photos and where things are, nothing else.</Trans>
+          <Trans>A QR code or link for a room, a cabinet, a box or a collection: a guest opens it and sees what's in there, without an account. They see names, photos and where things are, and only the other details you pick for a collection.</Trans>
         </p>
         {!feature.on && <NotInPlan feature="shareLinks" planName={feature.planName} />}
         {links.isError && <div className="alert alert-soft alert-error">{links.error.message}</div>}
@@ -170,7 +171,7 @@ export function GuestLinksCard({ householdId }: { householdId: string }) {
 }
 
 const areaText = (l: GuestLinkSummary) =>
-  !l.area ? t`Its place or box was removed, so it shows nothing` : l.area.kind === "everything" ? t`Everything` : l.area.kind === "box" ? t`In the box ${ph({ name: l.area.name })}` : t`In ${ph({ name: l.area.name })}`;
+  !l.area ? t`What it showed was removed, so it shows nothing` : l.area.kind === "everything" ? t`Everything` : l.area.kind === "box" ? t`In the box ${ph({ name: l.area.name })}` : l.area.kind === "collection" ? t`The collection ${ph({ name: l.area.name })}` : t`In ${ph({ name: l.area.name })}`;
 
 function GuestLinkDialog({ householdId, linkId, target, name = "", onClose }: { householdId: string; linkId: string | null; target?: Target; name?: string; onClose: () => void }) {
   const [made, setMade] = useState<string | null>(linkId);
@@ -194,7 +195,10 @@ function GuestLinkDialog({ householdId, linkId, target, name = "", onClose }: { 
 function NewGuestLink({ householdId, target, name, onMade, onClose }: { householdId: string; target?: Target; name: string; onMade: (l: GuestLinkSummary) => void; onClose: () => void }) {
   const feature = usePlanFeature(householdId, "shareLinks");
   const refresh = useRefresh(householdId);
-  const [everything, setEverything] = useState(false);
+  const [kind, setKind] = useState<"place" | "collection" | "everything">("place");
+  const [collectionId, setCollectionId] = useState("");
+  const collections = useCollections(householdId);
+  const [details, setDetails] = useState<string[]>([]);
   const [place, setPlace] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: (input: GuestLinkInput) => api.createGuestLink(input),
@@ -204,16 +208,18 @@ function NewGuestLink({ householdId, target, name, onMade, onClose }: { househol
     },
   });
   if (!feature.on) return <NotInPlan feature="shareLinks" planName={feature.planName} />;
-  const area = target ?? (everything ? { everything: true } : place ? { locationId: place } : null);
+  const picked = kind === "everything" ? { everything: true } : kind === "collection" ? collectionId && { collectionId } : place && { locationId: place };
+  const area = target ?? (picked || null);
+  const inCollection = area && "collectionId" in area ? area.collectionId : null;
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const typed = String(new FormData(e.currentTarget).get("name") ?? "").trim();
-    if (area && typed) create.mutate({ name: typed, ...area });
+    if (area && typed) create.mutate({ name: typed, ...area, ...(inCollection && { details }) });
   }
   return (
     <form className="flex flex-col gap-4" onSubmit={onSubmit}>
       <p className="text-base-content/80">
-        <Trans>Makes a QR code to print. Anyone who scans it sees what's in there: names, photos and where things are. Not values, notes, serial numbers or files, and they can't change anything.</Trans>
+        <Trans>Makes a QR code to print and a link to send. Anyone who opens it sees what's in there: names, photos and where things are. Not values, notes, serial numbers or files, and they can't change anything.</Trans>
       </p>
       {!target && (
         <fieldset className="flex flex-col gap-2">
@@ -221,12 +227,36 @@ function NewGuestLink({ householdId, target, name, onMade, onClose }: { househol
             <Trans>What it shows</Trans>
           </legend>
           <label className="flex min-h-11 cursor-pointer items-center gap-3">
-            <input type="radio" name="area" className="radio radio-primary" checked={!everything} onChange={() => setEverything(false)} />
+            <input type="radio" name="area" className="radio radio-primary" checked={kind === "place"} onChange={() => setKind("place")} />
             <Trans>One place, and everything inside it</Trans>
           </label>
-          {!everything && <PlacePicker householdId={householdId} id="guest-place" name="locationId" label={t`Place`} noneLabel={t`Pick a place`} value={place} onChange={setPlace} />}
+          {kind === "place" && <PlacePicker householdId={householdId} id="guest-place" name="locationId" label={t`Place`} noneLabel={t`Pick a place`} value={place} onChange={setPlace} />}
+          {(collections.data?.length ?? 0) > 0 && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-3">
+              <input type="radio" name="area" className="radio radio-primary" checked={kind === "collection"} onChange={() => setKind("collection")} />
+              <Trans>A collection, wherever its things are</Trans>
+            </label>
+          )}
+          {kind === "collection" && (
+            <select
+              className="select"
+              aria-label={t`Collection`}
+              value={collectionId}
+              onChange={(e) => {
+                setCollectionId(e.target.value);
+                setDetails([]); // another collection has other details
+              }}
+            >
+              <option value="">{t`Pick a collection`}</option>
+              {collections.data?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
           <label className="flex min-h-11 cursor-pointer items-center gap-3">
-            <input type="radio" name="area" className="radio radio-primary" checked={everything} onChange={() => setEverything(true)} />
+            <input type="radio" name="area" className="radio radio-primary" checked={kind === "everything"} onChange={() => setKind("everything")} />
             <Trans>Everything in this household</Trans>
           </label>
           <p className="text-sm text-base-content/70">
@@ -240,6 +270,7 @@ function NewGuestLink({ householdId, target, name, onMade, onClose }: { househol
         </label>
         <input id="guest-name" name="name" className="input" defaultValue={name.slice(0, 80)} maxLength={80} required placeholder={t`e.g. Garage cabinet`} />
       </div>
+      {inCollection && <DetailChoices householdId={householdId} collectionId={inCollection} value={details} onChange={setDetails} />}
       {create.isError && <div className="alert alert-soft alert-error">{create.error.message}</div>}
       <DialogActions>
         <button type="button" className="btn btn-secondary btn-soft" onClick={onClose}>
@@ -254,12 +285,45 @@ function NewGuestLink({ householdId, target, name, onMade, onClose }: { househol
   );
 }
 
+/** For a collection: what else guests see of each thing. None to start with. */
+function DetailChoices({ householdId, collectionId, value, onChange, disabled }: { householdId: string; collectionId: string; value: string[]; onChange: (details: string[]) => void; disabled?: boolean }) {
+  const fields = useQuery({ queryKey: ["guest-details", householdId, collectionId], queryFn: () => api.guestDetails(collectionId) });
+  const choices = [
+    { key: "quantity", label: t`How many` },
+    { key: "brand", label: t`Brand` },
+    { key: "model", label: t`Model` },
+    ...(fields.data?.data ?? []).map((f) => ({ key: `field:${f.key}`, label: f.label })),
+  ];
+  return (
+    <fieldset className="flex flex-col">
+      <legend className="label-text">
+        <Trans>Guests also see</Trans>
+      </legend>
+      <div className="grid gap-x-4 sm:grid-cols-2">
+        {choices.map((c) => (
+          <label key={c.key} className="flex min-h-11 cursor-pointer items-center gap-3">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-primary"
+              checked={value.includes(c.key)}
+              disabled={disabled}
+              onChange={(e) => onChange(e.target.checked ? [...value, c.key] : value.filter((k) => k !== c.key))}
+            />
+            <span className="min-w-0 break-words">{c.label}</span>
+          </label>
+        ))}
+      </div>
+      {fields.isError && <p className="text-sm text-error">{fields.error.message}</p>}
+    </fieldset>
+  );
+}
+
 function OneGuestLink({ householdId, link, onClose }: { householdId: string; link: GuestLinkSummary; onClose: () => void }) {
   const refresh = useRefresh(householdId);
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState<"replace" | "remove" | null>(null);
   const [name, setName] = useState(link.name);
-  const change = useMutation({ mutationFn: (patch: { name?: string; on?: boolean }) => api.updateGuestLink(link.id, patch), onSuccess: refresh });
+  const change = useMutation({ mutationFn: (patch: GuestLinkPatch) => api.updateGuestLink(link.id, patch), onSuccess: refresh });
   const replace = useMutation({
     mutationFn: () => api.replaceGuestLink(link.id),
     onSuccess: async () => {
@@ -339,6 +403,9 @@ function OneGuestLink({ householdId, link, onClose }: { householdId: string; lin
           )}
         </div>
       </form>
+      {link.area?.kind === "collection" && (
+        <DetailChoices householdId={householdId} collectionId={link.area.id} value={link.details} disabled={busy} onChange={(details) => change.mutate({ details })} />
+      )}
       {error && <div className="alert alert-soft alert-error">{error.message}</div>}
       <div className="flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
         {asking ? (

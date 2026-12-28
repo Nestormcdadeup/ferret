@@ -3,7 +3,7 @@ import type { GuestAccess, GuestLinkSummary, GuestView } from "@ferret/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { redactTokens } from "../src/app";
-import { attachment, member } from "../src/db/schema";
+import { attachment, collection, member } from "../src/db/schema";
 import { photo, setup } from "./helpers";
 
 type Setup = Awaited<ReturnType<typeof setup>>;
@@ -123,6 +123,58 @@ describe("guest links", () => {
     // Exactly one area; a thing that isn't a box has nothing in it.
     for (const bad of [{ name: "x" }, { name: "x", locationId: g.garage, everything: true }]) expect((await send(ann, "POST", "/api/v1/guest-links", bad)).status).toBe(422);
     expect((await send(ann, "POST", "/api/v1/guest-links", { name: "x", itemId: jack.id })).status).toBe(404);
+  });
+
+  it("shows a collection wherever its things are, with only the details that were ticked", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const add = (url: string, data: object) => json<{ id: string }>(send(ann, "POST", url, data));
+    const fields = [{ key: "colour", label: "Colour", type: "text" }, { key: "nozzle", label: "Nozzle", type: "number", unit: "°C" }, { key: "secret", label: "Paid to", type: "text" }];
+    const template = await add("/api/v1/templates", { name: "Filament", fields });
+    const filament = await add("/api/v1/collections", { name: "Filament", templateId: template.id });
+    const inIt = { collectionId: filament.id, templateId: template.id };
+    const box = await ann.addItem({ name: "Dry box", isContainer: true, locationId: g.cabinet });
+    const pla = await ann.addItem({ ...inIt, name: "PLA", containerItemId: box.id, quantity: 3, brand: "Acme", model: "Matte", customFields: { colour: "Red", nozzle: 210, secret: "SECRET" }, valueCents: 2000, notes: "SECRET" });
+    const shot = await ann.upload(pla.id, await photo(), "pla.jpg");
+    await ann.addItem({ ...inIt, name: "ABS", locationId: g.den, quantity: 1, serialNumber: "SECRET" });
+    await ann.addItem({ ...inIt, name: "Wanted PETG", wanted: true });
+    const jack = await ann.addItem({ name: "Jack", locationId: g.den });
+    const jackShot = await ann.upload(jack.id, await photo(), "jack.jpg");
+
+    const link = await make(ann, { name: "Filament", collectionId: filament.id });
+    expect(link).toMatchObject({ area: { kind: "collection", id: filament.id, name: "Filament" }, details: [] });
+    const plain = [
+      { id: expect.any(String), name: "ABS", where: "Den", photoId: null, away: false },
+      { id: pla.id, name: "PLA", where: "Garage › Cabinet › Dry box", photoId: shot.id, away: false },
+    ];
+    expect((await g.see(link.token)).things).toEqual(plain);
+    expect([(await g.open(link.token, `/photos/${shot.id}`)).status, (await g.open(link.token, `/photos/${jackShot.id}`)).status]).toEqual([200, 404]);
+
+    expect((await json<{ data: { key: string }[] }>(ann.as(`/api/v1/collections/${filament.id}/guest-details`))).data.map((f) => f.key)).toEqual(["colour", "nozzle", "secret"]);
+    const details = ["quantity", "brand", "field:colour", "field:nozzle", "field:gone"];
+    expect(await json(send(ann, "PATCH", `/api/v1/guest-links/${link.id}`, { details }))).toMatchObject({ details, on: true });
+    const text = await (await g.open(link.token)).text();
+    expect(text).not.toContain("SECRET");
+    expect(JSON.parse(text).things).toEqual([
+      { ...plain[0], quantity: 1, make: "", details: [] },
+      { ...plain[1], quantity: 3, make: "Acme", details: [{ label: "Colour", value: "Red" }, { label: "Nozzle", value: "210 °C" }] },
+    ]);
+    expect((await send(ann, "PATCH", `/api/v1/guest-links/${link.id}`, { details: ["valueCents"] })).status).toBe(422);
+    // A place's link never shows them, whatever is asked.
+    const place = await make(ann, { name: "Garage", locationId: g.garage, details });
+    expect(Object.keys((await g.see(place.token)).things[0]!)).toEqual(["id", "name", "where", "photoId", "away"]);
+
+    expect((await g.access("items", pla.id)).links.map((l) => l.name)).toEqual(["Filament", "Garage"]);
+    expect((await json<GuestAccess>(ann.as(`/api/v1/collections/${filament.id}/guest-access`))).links.map((l) => l.name)).toEqual(["Filament"]);
+    // In a hidden box, though the box isn't part of the collection.
+    await send(ann, "PATCH", `/api/v1/items/${box.id}`, { hiddenFromGuests: true });
+    expect((await g.see(link.token)).things.map((t) => t.name)).toEqual(["ABS"]);
+    expect((await g.open(link.token, `/photos/${shot.id}`)).status).toBe(404);
+    await send(ann, "DELETE", `/api/v1/collections/${filament.id}`);
+    expect((await g.open(link.token)).status).toBe(404);
+    // Purged for good (30 days on): the link goes with it, rather than standing in the way.
+    await g.db.delete(collection).where(eq(collection.id, filament.id));
+    expect((await json<{ data: { name: string }[] }>(ann.as("/api/v1/guest-links"))).data.map((l) => l.name)).toEqual(["Garage"]);
   });
 
   it("hides what's hidden from guests, and what's in a hidden box", async () => {

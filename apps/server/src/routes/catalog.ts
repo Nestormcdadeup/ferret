@@ -6,6 +6,7 @@ import * as svc from "../lib/catalog";
 import * as templates from "../lib/templates";
 import * as collections from "../lib/collections";
 import * as series from "../lib/series";
+import { guestAccess, guestDetailFields } from "../lib/guest-links";
 import { type AppEnv, body, callerOf, requireHousehold, requireUser, requireWriter } from "../lib/context";
 
 export const catalog = new Hono<AppEnv>();
@@ -104,6 +105,9 @@ catalog.post("/collections/:id/series/seen", requireWriter, async (c) => {
   await series.seen(callerOf(c), c.req.param("id"));
   return c.body(null, 204);
 });
+/** The guest links that show it, and the details one can show (lib/guest-links.ts). */
+catalog.get("/collections/:id/guest-access", async (c) => c.json(await guestAccess(callerOf(c), { collectionId: c.req.param("id") })));
+catalog.get("/collections/:id/guest-details", async (c) => c.json({ data: await guestDetailFields(callerOf(c), c.req.param("id")) }));
 catalog.get("/collections/:id", async (c) => c.json(await collections.getCollection(callerOf(c), c.req.param("id"))));
 catalog.patch("/collections/:id", requireWriter, async (c) =>
   c.json(await collections.updateCollection(callerOf(c), c.req.param("id"), await body(c.req.raw, collectionPatch))),

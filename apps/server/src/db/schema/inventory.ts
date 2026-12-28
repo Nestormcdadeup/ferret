@@ -1409,7 +1409,7 @@ export const shareLink = sqliteTable(
 );
 
 /**
- * Guest links (lib/guest-links.ts): a printed QR code that shows what's in one place, one box, or everywhere — no
+ * Guest links (lib/guest-links.ts): a printed QR code that shows what's in one place, box or collection, or everywhere — no
  * account. The token is found by its SHA-256 and sealed to show the code again, like a share link's.
  */
 export const guestLink = sqliteTable(
@@ -1419,10 +1419,13 @@ export const guestLink = sqliteTable(
     householdId: householdId(),
     /** Guests see it at the top of the page. */
     name: text("name").notNull(),
-    /** One of the three. */
+    /** One of the four. */
     everything: integer("everything", { mode: "boolean" }).notNull().default(false),
     locationId: text("location_id").references(() => location.id, { onDelete: "cascade" }),
     itemId: text("item_id").references(() => item.id, { onDelete: "cascade" }),
+    collectionId: text("collection_id").references(() => collection.id, { onDelete: "cascade" }),
+    /** For a collection: what else guests see of each thing (shared `guestDetail`). */
+    details: text("details", { mode: "json" }).$type<string[]>(),
     on: integer("on", { mode: "boolean" }).notNull().default(true),
     tokenHash: text("token_hash").notNull(),
     tokenSealed: text("token_sealed").notNull(),
