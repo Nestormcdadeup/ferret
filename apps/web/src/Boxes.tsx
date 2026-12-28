@@ -4,6 +4,8 @@
  * LabelDialog to see, print, take off or provision one.
  */
 import { lastSeenText } from "./lib/last-scanned";
+import { nameCaps, typeInto } from "./lib/name-caps";
+import { NameHint } from "./NameField";
 import type { ItemListing, LabelTarget, OwnLabel } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
@@ -70,6 +72,7 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
             <form ref={addForm} className="flex flex-wrap gap-2" onSubmit={onAdd}>
               <input
                 name="name"
+                autoCapitalize={nameCaps()}
                 className="input min-w-40 flex-1"
                 placeholder={t`Add to ${ph({ name: box.name })}…`}
                 aria-label={t`Add to ${ph({ name: box.name })}`}
@@ -88,6 +91,7 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
                 </a>
               )}
             </form>
+            <NameHint value={typed} onUse={(name) => typeInto(addForm.current!.elements.namedItem("name") as HTMLInputElement, name)} />
             <AlreadyInFerret
               key={box.id}
               householdId={householdId}

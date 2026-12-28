@@ -13,6 +13,30 @@ With the AI features, **+ Add → Type it in** also takes a sentence — *"DeWal
 March for $129"* — and fills in the fields from it ([Describe it](./ai#describe-it)). In a thing's **Edit**, **Read a
 label or receipt** fills them from a photo ([Read a label](./ai#read-a-label)).
 
+### Suggest capitals
+
+If you like names in capitals ("Combination Wrench"), an owner or admin can turn on **Household & settings → Household →
+Names → Suggest capitals**. It's off to begin with. Then, when you name a thing, a place or a category:
+
+- A phone's keyboard starts each word with a capital, if it can.
+- If a word still has none, **Use "Combination Wrench"** shows under the name. Tap it to use it, or carry on: Ferret
+  saves what you typed.
+
+A word with a capital of its own (iQ3, USB) or that starts with a number (10mm) is left as it is. Ferret never changes a
+name by itself, and names from Claude, the API and imports are saved as they came.
+
+### Tidy the names you have
+
+**Tidy names** (in the menu under Organise, or on the same **Names** card) lists the things, places and categories whose
+names have words without a capital, each with its new name. It works whether or not Suggest capitals is on.
+
+1. Tick the ones to change, or **Select all**. Nothing is ticked to begin with.
+2. Correct a new name if you want it another way: "10 mm Socket" rather than "10 Mm Socket".
+3. **Rename** changes the ticked ones and leaves the rest. A thing's [history](./finding-things#a-thing-s-life) keeps its
+   old name.
+
+[Past things](./past-things) and things nobody has named yet aren't listed. Viewers can see the list but not rename.
+
 ## From photos
 
 **Add from photos** opens the camera or your photo library (on Android it asks which), and takes several photos from the

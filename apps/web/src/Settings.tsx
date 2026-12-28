@@ -35,7 +35,7 @@ import { HelpLink } from "./HelpLink";
 import { TimeZoneCard } from "./TimeZone";
 import { AmazonStoreCard, CurrencyCard } from "./Currency";
 import { AiFillCard } from "./AiFill";
-import { DoItForUsCard, TellMeCard } from "./Automations";
+import { DoItForUsCard, NamesCard, TellMeCard } from "./Automations";
 import { NotInPlan, PlanUsage, usePlanFeature } from "./PlanUsage";
 import { inFerretApp } from "./lib/install";
 import { useRole } from "./lib/auth";
@@ -109,6 +109,7 @@ export function Settings(props: { section: SettingsSection; householdName: strin
             <AmazonStoreCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <AiFillCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <DoItForUsCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
+            <NamesCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <PaperlessCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <ReadingServersCard householdId={householdId} canManage={role !== "viewer"} />
             <DataExport householdName={householdName} householdId={householdId} />

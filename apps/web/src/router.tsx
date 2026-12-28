@@ -26,6 +26,7 @@ import { WarrantyList } from "./WarrantyList";
 import { AiFilled } from "./AiFill";
 import { ToConfirm } from "./ToConfirm";
 import { Duplicates } from "./Duplicates";
+import { TidyNames } from "./TidyNames";
 import { PaperlessInbox } from "./Paperless";
 import { Inbox } from "./Inbox";
 import { Misplaced, RoomReviewScreen, RoomsToReview } from "./Tracking";
@@ -499,6 +500,7 @@ const routeTree = rootRoute.addChildren([
     screen("heirs", "heirs", Heirs),
     screen("warranties", "warranties", ({ householdId }) => <WarrantyList householdId={householdId} />),
     screen("duplicates", "duplicates", ({ householdId }) => <Duplicates householdId={householdId} />),
+    screen("tidy-names", "tidy-names", ({ householdId }) => <TidyNames householdId={householdId} />),
     screen("paperless", "paperless", ({ householdId }) => <PaperlessInbox householdId={householdId} />),
     screen("inbox", "inbox", ({ householdId }) => <Inbox householdId={householdId} />),
     screen("review", "reviews", ({ householdId }) => <RoomsToReview householdId={householdId} />),

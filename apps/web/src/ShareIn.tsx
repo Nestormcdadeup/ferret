@@ -14,6 +14,8 @@ import { HelpLink } from "./HelpLink";
 import { siteOf } from "./Links";
 import { TopBar } from "./Nav";
 import { api } from "./lib/api";
+import { nameCaps } from "./lib/name-caps";
+import { NameHint } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { navigateTo } from "./lib/navigate";
 import { HOME_HREF, INBOX_HREF, itemHref } from "./lib/route";
@@ -286,7 +288,8 @@ export function ShareIn({ householdId, search }: { householdId: string; search: 
                         <label className="label-text" htmlFor="share-name">
                           <Trans>Name</Trans>
                         </label>
-                        <input id="share-name" className="input" maxLength={200} value={name} placeholder={t`New item`} onChange={(e) => setName(e.target.value)} />
+                        <input id="share-name" autoCapitalize={nameCaps()} className="input" maxLength={200} value={name} placeholder={t`New item`} onChange={(e) => setName(e.target.value)} />
+                        <NameHint value={name} onUse={setName} />
                       </div>
                       <PlacePicker householdId={householdId} id="share-place" name="locationId" label={t`Where it is`} value={place} onChange={setPlace} noneLabel={t`Not decided yet`} />
                     </>

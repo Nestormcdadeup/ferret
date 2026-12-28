@@ -18,6 +18,8 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { PlacePicker } from "./Combobox";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
+import { nameCaps } from "./lib/name-caps";
+import { NameHint } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { findLocation, usePlaces } from "./lib/places";
 import { WALKTHROUGH_HREF, placeHref, walkthroughHref } from "./lib/route";
@@ -372,9 +374,10 @@ function ReviewCard({
             <Trans>What is it?</Trans>
           </label>
           <div className="flex items-start gap-2">
-            <input id={`walk-name-${item.id}`} className="input min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder={reading ? t`Wait for a suggestion, or type it` : t`e.g. Cordless drill`} maxLength={200} />
+            <input id={`walk-name-${item.id}`} autoCapitalize={nameCaps()} className="input min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder={reading ? t`Wait for a suggestion, or type it` : t`e.g. Cordless drill`} maxLength={200} />
             <SpeakButton label={t`Say what it is`} onText={(value) => setName(value.slice(0, 200))} />
           </div>
+          <NameHint value={name} onUse={setName} />
         </div>
         {others.length > 0 && (
           <fieldset className="space-y-1">

@@ -13,6 +13,8 @@ import { flattenCategories, useCategories } from "./Catalog";
 import { type Choice, ItemPicker, PlacePicker } from "./Combobox";
 import { DialogActions, Modal } from "./Modal";
 import { navigateTo } from "./lib/navigate";
+import { nameCaps } from "./lib/name-caps";
+import { NameHint } from "./NameField";
 import { namesModel, receiptLineOf } from "./Suggestions";
 import { api } from "./lib/api";
 import { itemHref } from "./lib/route";
@@ -221,7 +223,8 @@ export function ReceiptLinesDialog({
                 <img src={pictures.data.photos[r.key]!} alt="" className="size-14 shrink-0 rounded-field border border-base-content/10 bg-white object-contain" />
               )}
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <input className="input" value={r.name} maxLength={200} onChange={(e) => change(r.key, { name: e.target.value })} aria-label={t`Name`} />
+                <input className="input" autoCapitalize={nameCaps()} value={r.name} maxLength={200} onChange={(e) => change(r.key, { name: e.target.value })} aria-label={t`Name`} />
+                <NameHint value={r.name} onUse={(name) => change(r.key, { name })} />
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="input w-24">
                     <span className="text-base-content/70 my-auto me-1 text-sm">×</span>

@@ -13,6 +13,8 @@ import { type Choice, ItemPicker } from "./Combobox";
 import { HelpLink } from "./HelpLink";
 import { asWebAddress, siteOf } from "./Links";
 import { api } from "./lib/api";
+import { nameCaps } from "./lib/name-caps";
+import { NameHint } from "./NameField";
 import { itemHref } from "./lib/route";
 import { DialogActions, Modal } from "./Modal";
 
@@ -251,7 +253,8 @@ function AddPartDialog({ thing, householdId, onClose, onAdded }: { thing: Thing;
           <>
             <div>
               <label className="label-text" htmlFor="part-name"><Trans>Name</Trans></label>
-              <input id="part-name" className="input" required maxLength={200} placeholder={t`Drum collection bags (5-pack)`} value={name} onChange={(e) => setName(e.target.value)} />
+              <input id="part-name" autoCapitalize={nameCaps()} className="input" required maxLength={200} placeholder={t`Drum collection bags (5-pack)`} value={name} onChange={(e) => setName(e.target.value)} />
+              <NameHint value={name} onUse={setName} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>

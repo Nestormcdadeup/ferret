@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { encode } from "uqr";
 import { type Choice, ItemPicker, PlacePicker } from "./Combobox";
 import { api } from "./lib/api";
+import { NameInput } from "./NameField";
 import { authClient, useCanEdit } from "./lib/auth";
 import { itemHref, placeHref, printLabelsHref } from "./lib/route";
 import { HelpLink } from "./HelpLink";
@@ -728,7 +729,7 @@ export function LabelLanding({ code, householdId }: { code: string; householdId:
                 <label className="label-text" htmlFor="new-box-name">
                   <Trans>Box name</Trans>
                 </label>
-                <input id="new-box-name" className="input" placeholder={t`e.g. Kitchen — plates (or leave as "Box ${code}")`} autoFocus />
+                <NameInput id="new-box-name" placeholder={t`e.g. Kitchen — plates (or leave as "Box ${code}")`} autoFocus />
               </div>
               <PlacePicker householdId={householdId} id="new-box-place" name="locationId" label={t`Where it is`} value={place} onChange={setPlace} noneLabel={t`Not decided yet`} />
             </>

@@ -16,6 +16,8 @@ import { flattenCategories, useCategories } from "./Catalog";
 import { PlacePicker } from "./Combobox";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
+import { nameCaps } from "./lib/name-caps";
+import { NameHint } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { navigateTo } from "./lib/navigate";
 import { findLocation, usePlaces } from "./lib/places";
@@ -333,6 +335,7 @@ function Review({ householdId, scan, back, onDismiss }: { householdId: string; s
               <span className="badge badge-soft badge-sm w-7 justify-center">{i + 1}</span>
               <input
                 id={`scan-name-${r.key}`}
+                autoCapitalize={nameCaps()}
                 className="input input-sm min-w-0 grow basis-32"
                 value={r.name}
                 placeholder={t`What is it?`}
@@ -367,6 +370,9 @@ function Review({ householdId, scan, back, onDismiss }: { householdId: string; s
                   ))}
                 </select>
               )}
+              <div className="w-full empty:hidden">
+                <NameHint value={r.name} onUse={(name) => set(r.key, { name })} />
+              </div>
             </li>
           ))}
         </ol>

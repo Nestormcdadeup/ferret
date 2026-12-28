@@ -12,6 +12,8 @@ import { PlacePicker } from "./Combobox";
 import { SpeakButton } from "./SpeakButton";
 import { TemplatePicker, useTemplates } from "./Templates";
 import { api } from "./lib/api";
+import { nameCaps } from "./lib/name-caps";
+import { NameHint } from "./NameField";
 import { useFeatures } from "./lib/features";
 import type { AddContext } from "./Nav";
 import { centsToInput, currencySymbol, money, toCents } from "./lib/money";
@@ -154,6 +156,7 @@ export function QuickAdd({ householdId, context, onDone, onBack }: { householdId
         <input
           id="quick-name"
           name="name"
+          autoCapitalize={nameCaps()}
           className="input"
           required
           maxLength={200}
@@ -162,6 +165,7 @@ export function QuickAdd({ householdId, context, onDone, onBack }: { householdId
           onChange={(e) => setName(e.target.value)}
           placeholder={t`e.g. Cordless drill`}
         />
+        <NameHint value={name} onUse={setName} />
       </div>
       <PlacePicker householdId={householdId} id="quick-place" name="place" label={t`Where is it?`} value={place} onChange={setPlace} noneLabel={t`Not in a place yet`} />
       {Boolean(templates.data?.length) && (

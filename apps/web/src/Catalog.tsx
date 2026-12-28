@@ -10,6 +10,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { type Choice, Combobox } from "./Combobox";
 import { api } from "./lib/api";
+import { capitalsFor, nameCaps } from "./lib/name-caps";
+import { NameInput } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { categoryHref, tagHref } from "./lib/route";
 import { DialogActions, Modal } from "./Modal";
@@ -112,6 +114,8 @@ export function flattenCategories(nodes: CategoryNode[], inherited: CategoryFiel
 
 /** The picker's "make this category" choice; never a real category's id, and it never leaves the picker. */
 const CREATE_CATEGORY = "create-category";
+/** The same, with the capitals Ferret suggests (lib/name-caps.ts). */
+const CREATE_CAPITALIZED = "create-category-capitalized";
 
 /** Pick a category, filtered by its path as you type. With `canCreate`, a typed name no category has can be made on the spot. */
 export function CategoryPicker(props: { householdId: string; value: string | null; onChange: (id: string | null) => void; canCreate?: boolean }) {
@@ -131,10 +135,14 @@ export function CategoryPicker(props: { householdId: string; value: string | nul
     },
   });
   const newName = query.trim().slice(0, 80);
-  const createChoice: Choice | null =
+  const capitalized = capitalsFor(newName);
+  const createChoices: Choice[] =
     canCreate && newName && !all.some((c) => c.label.toLowerCase() === newName.toLowerCase())
-      ? { id: CREATE_CATEGORY, label: t`Create "${ph({ name: newName })}"`, action: true }
-      : null;
+      ? [
+          ...(capitalized ? [{ id: CREATE_CAPITALIZED, label: t`Create "${ph({ name: capitalized })}"`, action: true }] : []),
+          { id: CREATE_CATEGORY, label: t`Create "${ph({ name: newName })}"`, action: true },
+        ]
+      : [];
   const matches = all.filter((c) => words.every((w) => c.detail!.toLowerCase().includes(w)));
   return (
     <>
@@ -145,9 +153,10 @@ export function CategoryPicker(props: { householdId: string; value: string | nul
         placeholder={t`What kind of thing is it?`}
         noneLabel={t`No category`}
         value={all.find((c) => c.id === props.value) ?? null}
-        onChange={(c) => (c?.id === CREATE_CATEGORY ? create.mutate(newName) : props.onChange(c?.id ?? null))}
-        choices={createChoice ? [...matches, createChoice] : matches}
+        onChange={(c) => (c?.id === CREATE_CATEGORY ? create.mutate(newName) : c?.id === CREATE_CAPITALIZED ? create.mutate(capitalized!) : props.onChange(c?.id ?? null))}
+        choices={[...matches, ...createChoices]}
         onQuery={setQuery}
+        autoCapitalize={canCreate ? nameCaps() : undefined}
         disabled={!categories.data || create.isPending}
         empty={all.length ? t`No category matches that` : canCreate ? t`No categories yet — type a name to make one` : t`No categories yet — add them under Categories & tags`}
       />
@@ -504,7 +513,7 @@ function CategoryDialog(props: {
             <label className="label-text" htmlFor="category-name">
               <Trans>Name</Trans>
             </label>
-            <input id="category-name" name="name" className="input" defaultValue={category?.name} placeholder={t`e.g. Power tools`} maxLength={80} required autoFocus />
+            <NameInput id="category-name" defaultValue={category?.name} placeholder={t`e.g. Power tools`} maxLength={80} required autoFocus />
           </div>
           <Combobox
             id="category-parent"

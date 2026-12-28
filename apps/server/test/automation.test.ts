@@ -2,8 +2,9 @@
  * Automation: the events for other apps (lib/webhooks.ts) — moved, restocked, done, lent and back; each person's
  * "Tell me right away" (lib/alerts.ts); and the household's "Do it for us" switches (lib/automations.ts).
  */
-import type { AlertSetting, HouseholdSettings, ItemListing, Kit, LoanSummary, TagSummary } from "@ferret/shared";
+import type { AlertSetting, HouseholdSettings, ItemListing, Kit, LoanSummary, NameToTidy, TagSummary } from "@ferret/shared";
 import { addDays, today } from "@ferret/shared";
+import { capitalizeWords } from "@ferret/shared/utils";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { member, pushSubscription } from "../src/db/schema";
@@ -171,10 +172,10 @@ describe("do it for us", () => {
   it("is all off until an owner or admin turns it on", async () => {
     const s = await setup();
     const ann = await s.user("ann");
-    expect((await settings(ann)).automations).toEqual({ moveIsSeen: false, lendWeeks: null, goneEndsOpen: false, restockIsPurchase: false });
+    expect((await settings(ann)).automations).toEqual({ moveIsSeen: false, lendWeeks: null, goneEndsOpen: false, restockIsPurchase: false, suggestCapitals: false });
     const bob = await bobJoins(s, ann);
     expect((await turnOn(bob, { moveIsSeen: true })).status).toBe(403);
-    expect((await json<HouseholdSettings>(turnOn(ann, { moveIsSeen: true, lendWeeks: 3 }))).automations).toEqual({ moveIsSeen: true, lendWeeks: 3, goneEndsOpen: false, restockIsPurchase: false });
+    expect((await json<HouseholdSettings>(turnOn(ann, { moveIsSeen: true, lendWeeks: 3 }))).automations).toEqual({ moveIsSeen: true, lendWeeks: 3, goneEndsOpen: false, restockIsPurchase: false, suggestCapitals: false });
     // Only what's sent changes.
     expect((await json<HouseholdSettings>(turnOn(ann, { lendWeeks: null }))).automations).toMatchObject({ moveIsSeen: true, lendWeeks: null });
     expect((await turnOn(ann, { lendWeeks: 0 })).status).toBe(422);
@@ -256,5 +257,48 @@ describe("do it for us", () => {
     await send(ann, "PATCH", `/api/v1/items/${filters.id}`, { purchaseDate: "2025-01-10" });
     await send(ann, "POST", `/api/v1/items/${filters.id}/stock`, { delta: 1 });
     expect((await get(ann, filters.id)).purchaseDate).toBe("2025-01-10");
+  });
+
+  it("capitalizes each word that has no capital of its own", () => {
+    for (const [typed, saved] of [
+      ["drawer 1 left", "Drawer 1 Left"],
+      ["iQ3 charger", "iQ3 Charger"],
+      ["USB-c cable for eBay", "USB-C Cable For eBay"],
+      ["10mm socket", "10mm Socket"],
+      ["two-way radio", "Two-Way Radio"],
+      ["(old) dad's drill", "(Old) Dad's Drill"],
+      ["żółty młotek", "Żółty Młotek"],
+    ] as const)
+      expect(capitalizeWords(typed)).toBe(saved);
+  });
+
+  it("only offers capitals: a name is saved as it was sent", async () => {
+    const s = await setup();
+    const ann = await s.user("ann");
+    expect((await json<HouseholdSettings>(turnOn(ann, { suggestCapitals: true }))).automations.suggestCapitals).toBe(true);
+    const thing = await ann.addItem({ name: "drawer 1 left" });
+    expect((await get(ann, thing.id)).name).toBe("drawer 1 left");
+  });
+
+  it("lists the names to tidy, and changes none of them", async () => {
+    const s = await setup();
+    const ann = await s.user("ann");
+    const p = await places(ann);
+    const drawer = await ann.addItem({ name: "drawer 1 left", locationId: p.garage });
+    const wanted = await ann.addItem({ name: "torque wrench", wanted: true });
+    const sold = await ann.addItem({ name: "old kayak" });
+    await send(ann, "PATCH", `/api/v1/items/${sold.id}`, { disposition: "sold" });
+    for (const name of ["New item", "10mm Socket", "iQ3"]) await ann.addItem({ name });
+    await send(ann, "PATCH", `/api/v1/locations/${p.shelf}`, { name: "top shelf" });
+    const tools = await json<{ id: string }>(send(ann, "POST", "/api/v1/categories", { name: "hand tools" }));
+    const list = async (u: User) => (await json<{ data: NameToTidy[] }>(u.as("/api/v1/tidy-names"))).data;
+    expect(await list(ann)).toEqual([
+      { kind: "item", id: drawer.id, name: "drawer 1 left", suggested: "Drawer 1 Left", where: expect.stringContaining("Garage") },
+      { kind: "category", id: tools.id, name: "hand tools", suggested: "Hand Tools", where: "hand tools" },
+      { kind: "location", id: p.shelf, name: "top shelf", suggested: "Top Shelf", where: expect.stringContaining("top shelf") },
+      { kind: "item", id: wanted.id, name: "torque wrench", suggested: "Torque Wrench", where: null },
+    ]);
+    expect((await get(ann, drawer.id)).name).toBe("drawer 1 left");
+    expect(await list(await s.user("bob"))).toEqual([]);
   });
 });

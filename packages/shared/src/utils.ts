@@ -424,3 +424,10 @@ export function isBookBarcode(barcode: string | null | undefined) {
 export function isBookThing(it: { barcode?: string | null; collectible?: { kind?: string } | null }) {
   return isBookBarcode(it.barcode) || it.collectible?.kind === "book" || it.collectible?.kind === "comic";
 }
+
+/**
+ * A capital on each word that has none of its own: "drawer 1 left" → "Drawer 1 Left". Words with a capital (iQ3, eBay,
+ * USB) and words starting with a number (10mm) stay as typed; the parts of a hyphenated word count one by one.
+ */
+export const capitalizeWords = (name: string) =>
+  name.replace(/[^\s\p{Pd}]+/gu, (word) => (/[\p{Lu}\p{Lt}]/u.test(word) ? word : word.replace(/^([^\p{L}\p{N}]*)(\p{Ll})/u, (_, before: string, first: string) => before + first.toUpperCase())));

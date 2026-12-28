@@ -11,6 +11,7 @@ import { propertyTypes } from "@ferret/shared/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { api } from "./lib/api";
+import { NameInput } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { PlacePicker } from "./Combobox";
 import { countLabel, findLocation, placesKey, usePlaces } from "./lib/places";
@@ -402,10 +403,8 @@ function LocationDialog(props: {
             <label className="label-text" htmlFor="location-name">
               <Trans>Name</Trans>
             </label>
-            <input
+            <NameInput
               id="location-name"
-              name="name"
-              className="input"
               placeholder={parent ? t`e.g. Top shelf` : t`e.g. Garage`}
               defaultValue={location?.name}
               maxLength={120}

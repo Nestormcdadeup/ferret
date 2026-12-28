@@ -16,6 +16,8 @@ import { CustomFieldInputs } from "./Catalog";
 import { Pager } from "./Everything";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
+import { typeInto } from "./lib/name-caps";
+import { NameInput } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { navigateTo } from "./lib/navigate";
 import { COLLECTIONS_HREF, collectionHref, itemHref, scanCardsHref } from "./lib/route";
@@ -531,7 +533,7 @@ function AddToCollection(props: { householdId: string; collection: CollectionSum
           if (another) {
             // Straight on to the next one (a stack of cards…): the same details kept, the name cleared.
             setAdded(name);
-            (form.elements.namedItem("name") as HTMLInputElement).value = "";
+            typeInto(form.elements.namedItem("name") as HTMLInputElement, "");
             (form.elements.namedItem("name") as HTMLInputElement).focus();
             props.onSaved();
           } else {
@@ -557,7 +559,7 @@ function AddToCollection(props: { householdId: string; collection: CollectionSum
           <label className="label-text" htmlFor="collect-name">
             <Trans>What is it?</Trans>
           </label>
-          <input id="collect-name" name="name" className="input" required maxLength={200} autoFocus placeholder={template?.name === "Coin" ? t`e.g. 1881-S Morgan dollar` : t`Its name`} />
+          <NameInput id="collect-name" required maxLength={200} autoFocus placeholder={template?.name === "Coin" ? t`e.g. 1881-S Morgan dollar` : t`Its name`} />
         </div>
         {template && <CustomFieldInputs fields={template.fields} values={custom} onChange={setCustom} />}
         <div className="grid grid-cols-2 gap-4">

@@ -7,6 +7,8 @@ import { usePlan } from "./PlanUsage";
 import { AskFerret } from "./Ask";
 import { CapturesCard, OfflineCapture, useCaptureSync } from "./Offline";
 import { rememberHome, rememberedHome } from "./lib/offline";
+import { nameCaps, suggestCapitals, typeInto } from "./lib/name-caps";
+import { NameHint, NameInput } from "./NameField";
 import { keepRecentOffline } from "./lib/offline-recent";
 import { resumeOAuthRequest } from "./Connect";
 import { AuthLayout, Logo } from "./AuthLayout";
@@ -879,6 +881,7 @@ function Screens({ householdName, householdId }: { householdName: string; househ
   const settings = useQuery({ queryKey: ["household-settings", householdId], queryFn: api.householdSettings, staleTime: 5 * 60_000 });
   const currency = settings.data?.currency ?? rememberedCurrency(householdId);
   showAmountsIn(currency, householdId);
+  suggestCapitals(settings.data?.automations.suggestCapitals === true);
   return (
     // Big screens: the sidebar on the left (folded to icons, or open), each screen beside it.
     <HouseholdContext value={{ householdId, householdName }}>
@@ -1379,6 +1382,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
                     <span className="icon-[tabler--plus] my-auto size-5 shrink-0 text-base-content/70" />
                     <input
                       name="name"
+                      autoCapitalize={nameCaps()}
                       className="grow"
                       aria-label={t`Name`}
                       placeholder={place ? t`Add to ${ph({ name: place.node.name })}…` : kind ? t`Add to ${ph({ name: kind.name })}…` : tag ? t`Add to ${tag}…` : t`Add an item…`}
@@ -1400,6 +1404,9 @@ export function Home({ householdName, householdId, view }: { householdName: stri
                   <button className="btn btn-primary" disabled={create.isPending}>
                     <Trans>Add</Trans>
                   </button>
+                  <div className="w-full empty:hidden">
+                    <NameHint value={typed} onUse={(name) => typeInto(addForm.current!.elements.namedItem("name") as HTMLInputElement, name)} />
+                  </div>
                   {view.name === "place" && place && (
                     <AlreadyInFerret
                       key={view.locationId}
@@ -1701,8 +1708,10 @@ function UnknownBarcode({ code, onDone, locationId }: { code: string; onDone: ()
           <span className="icon-[tabler--barcode] me-1 inline-block size-4 align-[-3px]" />
           {other ? t`What is it?` : <><Trans>Nothing has barcode <span className="font-mono">{code}</span> yet. What is it?</Trans></>}
         </p>
-        <div className="flex gap-2">
-          <input name="name" className="input flex-1" placeholder={t`e.g. Cordless drill`} autoFocus required />
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <NameInput aria-label={t`Name`} placeholder={t`e.g. Cordless drill`} autoFocus required />
+          </div>
           <button className="btn btn-primary" disabled={add.isPending}>
             <Trans>Add</Trans>
           </button>

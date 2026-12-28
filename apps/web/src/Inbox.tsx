@@ -17,6 +17,8 @@ import { type Choice, ItemPicker, PlacePicker } from "./Combobox";
 import { FileThumb } from "./FileThumb";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
+import { nameCaps } from "./lib/name-caps";
+import { NameHint } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { itemHref } from "./lib/route";
 import { DialogActions, Modal } from "./Modal";
@@ -162,8 +164,9 @@ function EntryCard({ entry, householdId, canEdit, onDone }: { entry: InboxEntry;
               <span className="label-text">
                 <Trans>Name</Trans>
               </span>
-              <input className="input" value={shown.name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder={t`New item`} />
+              <input className="input" autoCapitalize={nameCaps()} value={shown.name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder={t`New item`} />
             </label>
+            <NameHint value={shown.name} onUse={setName} />
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="flex flex-col gap-1">
                 <span className="label-text">

@@ -39,6 +39,8 @@ export function Combobox(props: {
   noneLabel?: string;
   empty?: ReactNode;
   disabled?: boolean;
+  /** Where what's typed can become a name (lib/name-caps.ts). */
+  autoCapitalize?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -105,6 +107,7 @@ export function Combobox(props: {
           aria-autocomplete="list"
           aria-activedescendant={showing && options[active] !== undefined ? `${listId}-${active}` : undefined}
           autoComplete="off"
+          autoCapitalize={props.autoCapitalize}
           disabled={props.disabled}
           placeholder={props.value ? props.value.label : props.placeholder}
           value={text}

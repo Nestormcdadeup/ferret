@@ -12,6 +12,8 @@
  * - `restockIsPurchase`: restocking something with a "keep at least" that was on the shopping list sets its purchase
  *   date to that day. Only things with a "keep at least" — consumables — so a counted set of chairs keeps the day it
  *   was bought (lifespans and the insurance report read it).
+ * - `suggestCapitals`: kept here with the rest, but nothing Ferret does by itself: the web app offers a name with
+ *   capitals to tap (lib/name-caps.ts there). The server never changes a name.
  *
  * Wider automation (another app reacting to Ferret) is webhooks' job (lib/webhooks.ts); a person hearing about a
  * change is alerts' (lib/alerts.ts).
@@ -26,7 +28,7 @@ import { recordSighting } from "./sightings";
 import { todayFor } from "./household-time";
 import { inList } from "./sql";
 
-const OFF: HouseholdAutomations = { moveIsSeen: false, lendWeeks: null, goneEndsOpen: false, restockIsPurchase: false };
+const OFF: HouseholdAutomations = { moveIsSeen: false, lendWeeks: null, goneEndsOpen: false, restockIsPurchase: false, suggestCapitals: false };
 
 export async function householdAutomations(db: Db, householdId: string): Promise<HouseholdAutomations> {
   const [row] = await db.select({ automations: householdSetting.automations }).from(householdSetting).where(eq(householdSetting.householdId, householdId));
@@ -36,6 +38,7 @@ export async function householdAutomations(db: Db, householdId: string): Promise
     lendWeeks: typeof a.lendWeeks === "number" && a.lendWeeks >= 1 ? Math.min(52, Math.round(a.lendWeeks)) : null,
     goneEndsOpen: a.goneEndsOpen === true,
     restockIsPurchase: a.restockIsPurchase === true,
+    suggestCapitals: a.suggestCapitals === true,
   };
 }
 

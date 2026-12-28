@@ -2,6 +2,7 @@
  * Small automation inside Ferret (server: lib/automations.ts, lib/alerts.ts):
  * - DoItForUsCard (Settings → Household): what Ferret does by itself after a change — each off until an owner or admin
  *   switches it on.
+ * - NamesCard (Settings → Household): "Suggest capitals" (lib/name-caps.ts) — kept with those switches, but it only offers.
  * - TellMeCard (Settings → Notifications): each person's "tell me right away" — events as they happen, by push and
  *   their own apps, maybe only one place's or tag's. Never about what they did themselves.
  * Anything bigger (another app reacting to Ferret) is webhooks (Webhooks.tsx) — the help's Automating Ferret.
@@ -15,8 +16,10 @@ import { useTags } from "./Catalog";
 import { PlacePicker } from "./Combobox";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
+import { useCanEdit } from "./lib/auth";
+import { TIDY_NAMES_HREF } from "./lib/route";
 
-const SWITCHES: { key: Exclude<keyof HouseholdAutomations, "lendWeeks">; label: MessageDescriptor; hint: MessageDescriptor }[] = [
+const SWITCHES: { key: Exclude<keyof HouseholdAutomations, "lendWeeks" | "suggestCapitals">; label: MessageDescriptor; hint: MessageDescriptor }[] = [
   {
     key: "moveIsSeen",
     label: msg`Moving a thing counts as seeing it`,
@@ -106,6 +109,53 @@ export function DoItForUsCard({ householdId, canManage }: { householdId: string;
           <p className="text-sm text-base-content/70">
             <Trans>The household's owner and admins change these.</Trans>
           </p>
+        )}
+        {save.isError && <div className="alert alert-soft alert-error text-sm">{save.error.message}</div>}
+      </div>
+    </section>
+  );
+}
+
+/** Settings → Household: how things are named. */
+export function NamesCard({ householdId, canManage }: { householdId: string; canManage: boolean }) {
+  const qc = useQueryClient();
+  const canEdit = useCanEdit(householdId);
+  const settings = useQuery({ queryKey: ["household-settings", householdId], queryFn: api.householdSettings });
+  const save = useMutation({
+    mutationFn: (suggestCapitals: boolean) => api.setHouseholdSettings({ automations: { suggestCapitals } }),
+    onSuccess: (data) => qc.setQueryData(["household-settings", householdId], data),
+  });
+  const a = settings.data?.automations;
+  if (!a) return null;
+  return (
+    <section className="card" aria-labelledby="names-title">
+      <div className="card-body gap-3">
+        <h2 id="names-title" className="card-title flex items-center gap-2">
+          <span className="icon-[tabler--letter-case] size-5 text-primary" />
+          <Trans>Names</Trans>
+          <HelpLink page="guide/adding-things.html#suggest-capitals" label={t`Suggest capitals`} />
+        </h2>
+        <label className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" className="switch switch-primary mt-0.5" checked={a.suggestCapitals} disabled={!canManage || save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
+          <span className="min-w-0">
+            <span className="block font-medium">
+              <Trans>Suggest capitals</Trans>
+            </span>
+            <span className="block text-sm text-base-content/70">
+              <Trans>Type "drawer 1 left" and Ferret offers "Drawer 1 Left": tap to use it, or keep what you typed. Phone keyboards start each word with a capital. For things, places and categories.</Trans>
+            </span>
+          </span>
+        </label>
+        {!canManage && (
+          <p className="text-sm text-base-content/70">
+            <Trans>The household's owner and admins change this.</Trans>
+          </p>
+        )}
+        {canEdit && (
+          <a href={TIDY_NAMES_HREF} className="btn btn-soft btn-primary btn-wrap self-start">
+            <span className="icon-[tabler--letter-case] size-5" />
+            <Trans>Tidy the names you have…</Trans>
+          </a>
         )}
         {save.isError && <div className="alert alert-soft alert-error text-sm">{save.error.message}</div>}
       </div>

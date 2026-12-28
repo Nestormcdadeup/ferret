@@ -9,6 +9,8 @@
 import type { AttachmentSuggestions, CustomFieldValues, ItemListing, ItemPatch } from "@ferret/shared";
 import { itemConditions } from "@ferret/shared/utils";
 import { conditionWord } from "./lib/words";
+import { typeInto } from "./lib/name-caps";
+import { NameInput } from "./NameField";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { ReadLabel } from "./ReadLabel";
@@ -147,7 +149,7 @@ export function ItemEditor({
       const now = el.value.trim();
       // A name only for a thing nobody named yet.
       if (!now || (r.field === "name" && now === "New item")) {
-        el.value = r.value;
+        typeInto(el, r.value);
         filled.push(r.label.toLowerCase());
       } else if (now.toLowerCase() !== r.value.toLowerCase() && r.field !== "name") {
         differ.push({ field: r.field, label: r.label, value: r.value, display: r.display ?? r.value });
@@ -248,7 +250,12 @@ export function ItemEditor({
               </p>
             </div>
           ) : null}
-          <Field label={t`Name`} name="name" defaultValue={item.name} required autoFocus maxLength={200} />
+          <div>
+            <label className="label-text" htmlFor="item-name">
+              <Trans>Name</Trans>
+            </label>
+            <NameInput id="item-name" defaultValue={item.name} required autoFocus maxLength={200} />
+          </div>
 
           <ItemPicker
             householdId={householdId}

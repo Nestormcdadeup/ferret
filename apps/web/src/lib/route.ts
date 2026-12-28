@@ -49,6 +49,7 @@ export type Route =
   | { name: "ai-filled" }
   | { name: "to-confirm" }
   | { name: "duplicates" }
+  | { name: "tidy-names" }
   | { name: "paperless" }
   | { name: "inbox" }
   | { name: "reviews" }
@@ -178,6 +179,8 @@ export const INBOX_HREF = "#/inbox";
 export const PAPERLESS_HREF = "#/paperless";
 /** Things that may be the same thing twice, to merge (Duplicates.tsx). */
 export const DUPLICATES_HREF = "#/duplicates";
+/** Names to give capitals, old and new side by side (TidyNames.tsx). */
+export const TIDY_NAMES_HREF = "#/tidy-names";
 /** Everything, most valuable first (the dashboard's Worth). */
 export const BY_VALUE_HREF = "#/items?sort=value";
 /** Importing: a spreadsheet, or Home Assistant's devices (Import.tsx). */

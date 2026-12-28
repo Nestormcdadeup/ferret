@@ -70,6 +70,7 @@ import { markAway, markBack } from "../lib/away";
 import { getKit, kitChecked, listKits, packKit, unpackKit } from "../lib/kits";
 import { deleteRead, editRead, getReading, readingShelves, setReading } from "../lib/reading";
 import { itemLifespan, replacementForecast } from "../lib/lifespans";
+import { namesToTidy } from "../lib/tidy-names";
 import * as repairs from "../lib/repairs";
 import { repairGuideFor } from "../lib/repair-guides";
 import { homeAssistantLink } from "../lib/home-assistant";
@@ -138,6 +139,7 @@ inventory.use("/kits/*", requireUser, requireHousehold);
 inventory.use("/kits", requireUser, requireHousehold);
 inventory.use("/reading", requireUser, requireHousehold);
 inventory.use("/replacements", requireUser, requireHousehold);
+inventory.use("/tidy-names", requireUser, requireHousehold);
 inventory.use("/recently-viewed", requireUser, requireHousehold);
 inventory.use("/dashboard-layout", requireUser, requireHousehold);
 inventory.use("/setup", requireUser, requireHousehold);
@@ -345,6 +347,9 @@ inventory.delete("/repairs/:id", requireWriter, async (c) => {
   return c.body(null, 204);
 });
 inventory.get("/items/:id/cost", async (c) => c.json(await repairs.ownershipCost(callerOf(c), c.req.param("id"))));
+
+/** Names that would change with a capital on each word, to tick and rename (lib/tidy-names.ts). */
+inventory.get("/tidy-names", async (c) => c.json({ data: await namesToTidy(callerOf(c)) }));
 
 /** The replacement forecast: things by the year they're likely due (estimates from lifespans — lib/lifespans.ts). */
 inventory.get("/replacements", async (c) => {

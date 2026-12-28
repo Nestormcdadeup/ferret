@@ -11,6 +11,8 @@ import { useTags } from "./Catalog";
 import { useRefreshAll } from "./Gone";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
+import { nameCaps } from "./lib/name-caps";
+import { NameHint } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { whenAgo } from "./lib/last-scanned";
 import { itemHref, kitHref, KITS_HREF, SHOPPING_HREF, tagHref } from "./lib/route";
@@ -350,9 +352,12 @@ function StillToGet({ kit, canEdit, onChange }: { kit: Kit; canEdit: boolean; on
         >
           <label className="input min-w-0 flex-1 basis-48 gap-2">
             <span className="icon-[tabler--plus] my-auto size-5 shrink-0 text-base-content/70" />
-            <input className="grow" value={name} onChange={(e) => setName(e.target.value)} placeholder={t`Something the kit still needs…`} aria-label={t`Something the kit still needs`} maxLength={200} />
+            <input className="grow" autoCapitalize={nameCaps()} value={name} onChange={(e) => setName(e.target.value)} placeholder={t`Something the kit still needs…`} aria-label={t`Something the kit still needs`} maxLength={200} />
           </label>
           <button type="submit" className="btn btn-soft" disabled={!name.trim() || add.isPending}><Trans>Add</Trans></button>
+          <div className="w-full empty:hidden">
+            <NameHint value={name} onUse={setName} />
+          </div>
         </form>
       )}
       {add.isError && <p className="text-sm text-error">{add.error.message}</p>}

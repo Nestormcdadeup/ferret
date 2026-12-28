@@ -3682,12 +3682,15 @@ export const householdAutomationsInput = z.object({
   goneEndsOpen: z.boolean().optional(),
   /** Restocking something with a "keep at least" that was on the shopping list sets its purchase date to that day. */
   restockIsPurchase: z.boolean().optional(),
+  /** The app offers a name with a capital on each word ("Drawer 1 Left"), to tap. The server never changes a name. */
+  suggestCapitals: z.boolean().optional(),
 });
 export interface HouseholdAutomations {
   moveIsSeen: boolean;
   lendWeeks: number | null;
   goneEndsOpen: boolean;
   restockIsPurchase: boolean;
+  suggestCapitals: boolean;
 }
 
 /** Settings → Household: only what's sent changes. */
@@ -3869,6 +3872,15 @@ export interface FiltersFromText {
 }
 
 /** Two items that may be the same thing (AI-4). */
+/** Tidy names: a name that would read differently with a capital on each word. `where`: its place, or its own path. */
+export interface NameToTidy {
+  kind: "item" | "location" | "category";
+  id: string;
+  name: string;
+  suggested: string;
+  where: string | null;
+}
+
 export interface DuplicatePair {
   a: DuplicateSide;
   b: DuplicateSide;
