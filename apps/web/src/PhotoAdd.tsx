@@ -30,6 +30,8 @@ export function AddFromPhotos(props: {
   categoryId?: string | null;
   tags?: string[];
   className?: string;
+  /** All of it is in the inbox: the Add sheet closes (from the Inbox itself, going there changes nothing). */
+  onSent?: () => void;
 }) {
   const qc = useQueryClient();
   const camera = useRef<HTMLInputElement>(null);
@@ -49,6 +51,7 @@ export function AddFromPhotos(props: {
     setProgress({ done: 0, total: files.length });
     const groups = oneThing ? [files] : files.map((f) => [f]);
     let sent = 0;
+    let failed = false;
     for (const group of groups) {
       try {
         const entry = await api.startInbox({
@@ -64,6 +67,7 @@ export function AddFromPhotos(props: {
             await api.uploadInboxFile(entry.id, file, "photo");
             uploaded++;
           } catch (err) {
+            failed = true;
             setError(`${file.name}: ${(err as Error).message}`);
           }
           setProgress((p) => p && { ...p, done: p.done + 1 });
@@ -71,6 +75,7 @@ export function AddFromPhotos(props: {
         if (!uploaded) await api.discardInbox(entry.id).catch(() => {}); // no photo, no entry
         else sent++;
       } catch (err) {
+        failed = true;
         setError((err as Error).message);
       }
     }
@@ -78,6 +83,7 @@ export function AddFromPhotos(props: {
     await qc.invalidateQueries({ queryKey: ["inbox", props.householdId] });
     await qc.invalidateQueries({ queryKey: ["inbox-count", props.householdId] });
     if (sent) navigateTo(INBOX_HREF);
+    if (!failed) props.onSent?.(); // a failure stays up to be read
   }
 
   async function add(files: File[], oneThing = false) {
@@ -269,7 +275,7 @@ export function AddFromPhotos(props: {
 }
 
 /** "From a receipt": one receipt, invoice or order (a photo or a PDF) to the inbox, where its things are added. */
-export function AddFromReceipt(props: { householdId: string; locationId?: string | null; containerItemId?: string | null; categoryId?: string | null; tags?: string[]; className?: string }) {
+export function AddFromReceipt(props: { householdId: string; locationId?: string | null; containerItemId?: string | null; categoryId?: string | null; tags?: string[]; className?: string; /** It's in the inbox. */ onSent?: () => void }) {
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -295,6 +301,7 @@ export function AddFromReceipt(props: { householdId: string; locationId?: string
       await qc.invalidateQueries({ queryKey: ["inbox", props.householdId] });
       await qc.invalidateQueries({ queryKey: ["inbox-count", props.householdId] });
       navigateTo(INBOX_HREF);
+      props.onSent?.();
     } catch (err) {
       setError(`${file.name}: ${(err as Error).message}`);
     } finally {

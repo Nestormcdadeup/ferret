@@ -77,6 +77,8 @@ each one:
 Anything Ferret read but you didn't fill in waits on the new thing's page as a suggestion, as with any photo. What's
 still in the inbox is counted under [To confirm](./ai#to-confirm), so you can come back to it later.
 
+**+ Add** is here too, so you can add the next receipt while Ferret reads the last one.
+
 Two ways of adding don't use the inbox:
 
 - **Without a vision model** on the server, Add from photos makes a **New item** for each photo straight away, since

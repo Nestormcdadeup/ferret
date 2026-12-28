@@ -22,7 +22,7 @@ import { NameHint } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { itemHref } from "./lib/route";
 import { DialogActions, Modal } from "./Modal";
-import { TopBar } from "./Nav";
+import { AddButton, AddFab, TopBar } from "./Nav";
 import { ReceiptLinesDialog } from "./ReceiptLines";
 
 export const inboxKey = (householdId: string) => ["inbox", householdId];
@@ -49,8 +49,8 @@ export function Inbox({ householdId }: { householdId: string }) {
 
   return (
     <div className="min-h-dvh bg-base-200">
-      <TopBar title={<Trans>Inbox</Trans>} back="#/" help={<HelpLink page="guide/adding-things.html#the-inbox" label={t`Inbox`} />} />
-      <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <TopBar title={<Trans>Inbox</Trans>} back="#/" help={<HelpLink page="guide/adding-things.html#the-inbox" label={t`Inbox`} />} actions={<AddButton householdId={householdId} route="inbox" context={{}} />} />
+      <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:pb-24">
         {entries.isPending && <span className="loading loading-spinner mx-auto my-12 text-primary" />}
         {entries.isError && <div className="alert alert-soft alert-error">{entries.error.message}</div>}
         {done && done.length > 0 && (
@@ -84,6 +84,7 @@ export function Inbox({ householdId }: { householdId: string }) {
           <EntryCard key={e.id} entry={e} householdId={householdId} canEdit={canEdit} onDone={finished} />
         ))}
       </main>
+      <AddFab householdId={householdId} route="inbox" context={{}} />
     </div>
   );
 }

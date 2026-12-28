@@ -725,6 +725,7 @@ function AddSheet({ householdId, route, context, onClose }: { householdId: strin
                 locationId={context.locationId ?? null}
                 categoryId={context.categoryId ?? null}
                 tags={context.tag ? [context.tag] : []}
+                onSent={onClose}
                 className="btn btn-soft btn-primary btn-wrap h-auto min-h-24 flex-col gap-2 rounded-box px-2 py-3 text-sm"
               />
   );
@@ -735,6 +736,7 @@ function AddSheet({ householdId, route, context, onClose }: { householdId: strin
       locationId={context.locationId ?? null}
       categoryId={context.categoryId ?? null}
       tags={context.tag ? [context.tag] : []}
+      onSent={onClose}
       className="btn btn-soft btn-wrap h-auto min-h-24 flex-col gap-2 rounded-box px-2 py-3 text-sm"
     />
   ) : null;
