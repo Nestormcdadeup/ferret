@@ -1493,6 +1493,8 @@ export const guestLink = sqliteTable(
     collectionId: text("collection_id").references(() => collection.id, { onDelete: "cascade" }),
     /** For a collection: what else guests see of each thing (shared `guestDetail`). */
     details: text("details", { mode: "json" }).$type<string[]>(),
+    /** QR labels on what it covers open for guests too (never for a collection). */
+    labels: integer("labels", { mode: "boolean" }).notNull().default(false),
     on: integer("on", { mode: "boolean" }).notNull().default(true),
     tokenHash: text("token_hash").notNull(),
     tokenSealed: text("token_sealed").notNull(),

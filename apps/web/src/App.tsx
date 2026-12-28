@@ -27,7 +27,7 @@ import { useRoomScanOn } from "./lib/room-scan";
 import { useRouteName } from "./lib/route-name";
 import { HouseholdContext, useHousehold } from "./lib/household";
 import { type Choice, ItemPicker } from "./Combobox";
-import { Outlet, useSearch } from "@tanstack/react-router";
+import { Outlet, useParams, useSearch } from "@tanstack/react-router";
 import { Breadcrumbs, PlaceTiles, PropertyCards, PropertyHeader } from "./Browse";
 import { FileMatches, FilesSection, filesKey } from "./Files";
 import { Greeting, MISSING_LABELS, OverviewSections, QuickActions, RecentlyViewed } from "./Overview";
@@ -57,6 +57,7 @@ import { SearchBox, useSearchDocuments, useSearchHotkeys, useSearchText } from "
 import { Everything, Pager } from "./Everything";
 import { FolderRow } from "./Folder";
 import { BulkBar, BulkResult, SelectAllRow, SelectButton, toggled } from "./BulkEdit";
+import { LabelGuest } from "./Guest";
 import { ItemRow } from "./ItemRow";
 import { navigateTo } from "./lib/navigate";
 import { HOUSEHOLD_NAME_MAX, NewHouseholdDialog, createHousehold } from "./NewHousehold";
@@ -87,6 +88,10 @@ export function App() {
 export function SignedIn() {
   const { data: session, error } = authClient.useSession();
   const app = useAppAccess();
+  // A QR label scanned without being signed in: guests may see what it's on (Guest.tsx), else the sign-in as always.
+  const { code } = useParams({ strict: false }) as { code?: string };
+  const { at } = useSearch({ strict: false }) as { at?: string };
+  const labelCode = useRouteName() === "label" ? code : undefined;
   // Inside the phone app: its sign-in (lib/app-session.ts), never a second one here.
   if (inFerretApp) {
     if (app.isPending) return <Splash />;
@@ -97,7 +102,7 @@ export function SignedIn() {
   // Can't reach Ferret (no signal, or the server's restarting) on a device that was signed in: capture offline.
   const home = !session && (error || !navigator.onLine) ? rememberedHome() : null;
   if (home) return <OfflineCapture home={home} />;
-  if (!session) return <AuthScreen />;
+  if (!session) return labelCode ? <LabelGuest code={labelCode} at={at} signIn={<AuthScreen />} /> : <AuthScreen />;
   // Signed in for an app that was waiting (Connect.tsx: an emailed link, single sign-on…): back to it.
   if (resumeOAuthRequest()) return <Splash />;
   return <HouseholdGate />;

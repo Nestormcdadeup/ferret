@@ -31,8 +31,14 @@ Ferret is on your home network only, guests need to be on your Wi-Fi — see
 
 ## What guests see
 
-Each thing's **name**, a small **photo**, and **where it is** (*Cabinet › Drawer 2 › Red box*), with a search box at
-the top. Something you've lent out, packed for a trip or marked missing says **Not there right now**, without saying
+A page for each level. The garage's page shows only what's directly in the garage: its **places** (cabinets, shelves),
+its **boxes**, and the loose **things**, each in their own group. Tap a place or a box to see what's in it, and use the
+trail at the top (*Garage › Cabinet*) or your phone's Back to go up again.
+
+The search box looks through everything the link covers, whatever level you're on. Tap a result to go to where it is. A
+collection is one list instead, since its things may be all over the house.
+
+Of each thing guests see its **name**, a small **photo**, and **where it is** (*Cabinet › Drawer 2 › Red box*). Something you've lent out, packed for a trip or marked missing says **Not there right now**, without saying
 why.
 
 For a collection you can tick more for guests to see: **how many**, the **brand** and **model**, and any of the details
@@ -44,6 +50,22 @@ Searching looks only through what's on their page. A photo that Ferret's AI read
 isn't used; without AI, Ferret can't tell, so make sure each thing's first photo is one you'd show a stranger.
 
 Things you've sold or only want, and things still called *New item*, are left out.
+
+## One label for you and for guests
+
+If your boxes already have [QR labels](./labels), guests can use those too, with nothing to print again. Open the guest
+link and turn on **Labels open for guests too**. It's off until you do. Then, for every label on something the link
+covers:
+
+- **Signed in**, a scan opens what it always did.
+- **Not signed in**, a scan shows what the label is on and what's inside it, and not the rest of the garage. **Sign in**
+  is at the top, for someone in the household whose phone isn't.
+
+A label on anything guests can't see opens the sign-in page, as before. That goes for what you've hidden, too.
+
+A label's code is much shorter than a guest link's, so Ferret makes anyone who tries many wrong ones wait a few minutes.
+**New code…** changes only the guest link's own code: labels keep opening until you turn this off, or turn the link off.
+Collections don't have this switch.
 
 ## Hiding something
 

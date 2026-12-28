@@ -2769,6 +2769,7 @@ export interface SharedView {
 /** What else a collection's link shows of each thing: these, or `field:<key>` for one of its template's or categories' details. */
 export const guestDetail = z.union([z.enum(["quantity", "brand", "model"]), z.string().regex(/^field:[a-z0-9_]{1,40}$/)]);
 const guestDetails = z.array(guestDetail).max(40).describe("For a collection: what else guests see of each thing — quantity, brand, model, field:<key> (GET /collections/{id}/guest-details lists its fields). Nothing else unless given");
+const guestLabels = z.boolean().describe("For a place, a box or everything: scanning a label stuck on something in it, signed out, shows guests that box or place too (off unless given)");
 export const guestLinkInput = z
   .object({
     /** Shown to guests, at the top of the page: "Garage cabinet". */
@@ -2779,10 +2780,11 @@ export const guestLinkInput = z
     collectionId: z.string().min(1).max(64).optional().nullable(),
     everything: z.boolean().optional(),
     details: guestDetails.optional(),
+    labels: guestLabels.optional(),
   })
   .refine((g) => [g.locationId, g.itemId, g.collectionId, g.everything].filter(Boolean).length === 1, { message: "Which place, box or collection — or everything?", path: ["locationId"] });
 export type GuestLinkInput = z.infer<typeof guestLinkInput>;
-export const guestLinkPatch = z.object({ name: z.string().trim().min(1).max(80), on: z.boolean(), details: guestDetails }).partial();
+export const guestLinkPatch = z.object({ name: z.string().trim().min(1).max(80), on: z.boolean(), details: guestDetails, labels: guestLabels }).partial();
 export type GuestLinkPatch = z.infer<typeof guestLinkPatch>;
 
 export interface GuestLinkSummary {
@@ -2792,6 +2794,8 @@ export interface GuestLinkSummary {
   area: { kind: "everything" } | { kind: "place" | "box" | "collection"; id: string; name: string } | null;
   /** For a collection: what else guests see of each thing ("quantity", "brand", "model", "field:<key>"). */
   details: string[];
+  /** Labels on what it covers open for guests too. */
+  labels: boolean;
   on: boolean;
   /** Its page is `/#/g/<token>` on whichever address Ferret is opened at. */
   token: string;
@@ -2813,9 +2817,15 @@ export interface GuestAccess {
 /** What a guest sees — all of it. Built field by field (lib/guest-links.ts): add to it only what any stranger may know. */
 export interface GuestView {
   name: string;
+  /** The places in it that hold something, to go through level by level. Left out for a collection: one list. */
+  places?: { id: string; name: string; /** The place it's in; null at the top. */ in: string | null }[];
   things: {
     id: string;
     name: string;
+    /** The box (a thing) or place it's directly in; null at the top. Not for a collection. */
+    in?: string | null;
+    /** A box: what's in it are the things whose `in` it is. */
+    box?: boolean;
     /** From the link's area inwards: "Cabinet › Drawer 2 › Red box"; null when it has no place. */
     where: string | null;
     photoId: string | null;

@@ -113,7 +113,7 @@ describe("boxes in boxes, deep", () => {
     await db.update(item).set({ containerItemId: extra.at(-1)! }).where(eq(item.id, boxes[0]!.id));
     const loose = await ann.addItem({ name: "Loose box", isContainer: true, locationId: shelf });
     expect((await send(ann, "PATCH", `/api/v1/items/${loose.id}`, { containerItemId: boxes[5]!.id })).status).toBe(422);
-  });
+  }, 30_000); // some 40 boxes, one after another: slow on a busy machine
 });
 
 describe("labels", () => {

@@ -199,6 +199,7 @@ function NewGuestLink({ householdId, target, name, onMade, onClose }: { househol
   const [collectionId, setCollectionId] = useState("");
   const collections = useCollections(householdId);
   const [details, setDetails] = useState<string[]>([]);
+  const [labels, setLabels] = useState(false);
   const [place, setPlace] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: (input: GuestLinkInput) => api.createGuestLink(input),
@@ -214,7 +215,7 @@ function NewGuestLink({ householdId, target, name, onMade, onClose }: { househol
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const typed = String(new FormData(e.currentTarget).get("name") ?? "").trim();
-    if (area && typed) create.mutate({ name: typed, ...area, ...(inCollection && { details }) });
+    if (area && typed) create.mutate({ name: typed, ...area, ...(inCollection ? { details } : { labels }) });
   }
   return (
     <form className="flex flex-col gap-4" onSubmit={onSubmit}>
@@ -270,7 +271,7 @@ function NewGuestLink({ householdId, target, name, onMade, onClose }: { househol
         </label>
         <input id="guest-name" name="name" className="input" defaultValue={name.slice(0, 80)} maxLength={80} required placeholder={t`e.g. Garage cabinet`} />
       </div>
-      {inCollection && <DetailChoices householdId={householdId} collectionId={inCollection} value={details} onChange={setDetails} />}
+      {inCollection ? <DetailChoices householdId={householdId} collectionId={inCollection} value={details} onChange={setDetails} /> : <LabelsSwitch on={labels} onChange={setLabels} />}
       {create.isError && <div className="alert alert-soft alert-error">{create.error.message}</div>}
       <DialogActions>
         <button type="button" className="btn btn-secondary btn-soft" onClick={onClose}>
@@ -315,6 +316,23 @@ function DetailChoices({ householdId, collectionId, value, onChange, disabled }:
       </div>
       {fields.isError && <p className="text-sm text-error">{fields.error.message}</p>}
     </fieldset>
+  );
+}
+
+/** Labels already stuck on things: open for guests too? Not for a collection (its things are all over). */
+function LabelsSwitch({ on, onChange, disabled }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3">
+      <input type="checkbox" className="switch switch-primary mt-0.5" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        <span className="block font-medium">
+          <Trans>Labels open for guests too</Trans>
+        </span>
+        <span className="block text-sm text-base-content/70">
+          <Trans>Someone who isn't signed in and scans a QR label here sees what that label is on and what's inside it, not the rest. For you, labels work as always.</Trans>
+        </span>
+      </span>
+    </label>
   );
 }
 
@@ -385,6 +403,7 @@ function OneGuestLink({ householdId, link, onClose }: { householdId: string; lin
           </span>
         </span>
       </label>
+      {link.area && link.area.kind !== "collection" && <LabelsSwitch on={link.labels} disabled={busy} onChange={(labels) => change.mutate({ labels })} />}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -411,7 +430,7 @@ function OneGuestLink({ householdId, link, onClose }: { householdId: string; lin
         {asking ? (
           <>
             <span className="text-sm text-base-content/80">
-              {asking === "replace" ? t`Every printed copy of this code stops working, and you print a new one.` : t`Every printed copy of this code stops working for good.`}
+              {asking === "replace" ? (link.labels ? t`Every printed copy of this code stops working, and you print a new one. Labels keep opening for guests until you switch that off.` : t`Every printed copy of this code stops working, and you print a new one.`) : t`Every printed copy of this code stops working for good.`}
             </span>
             <button type="button" className="btn btn-error btn-sm" disabled={busy} onClick={() => (asking === "replace" ? replace.mutate() : remove.mutate())}>
               {asking === "replace" ? t`Make a new code` : t`Remove`}

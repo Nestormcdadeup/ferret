@@ -767,6 +767,9 @@ export const api = {
   guestAccess: (of: { itemId: string } | { locationId: string } | { collectionId: string }) =>
     request<GuestAccess>("itemId" in of ? `/items/${of.itemId}/guest-access` : "locationId" in of ? `/locations/${of.locationId}/guest-access` : `/collections/${of.collectionId}/guest-access`),
   guestDetails: (collectionId: string) => request<{ data: CategoryField[] }>(`/collections/${collectionId}/guest-details`),
+  /** A QR label scanned signed out: what guests may see of it, or an error (then: sign in). */
+  guestLabel: (code: string) => request<GuestView>(`/guest/label/${code}`),
+  guestLabelPhotoUrl: (code: string, id: string) => `/api/v1/guest/label/${code}/photos/${id}`,
   guest: (token: string) => request<GuestView>(`/guest/${token}`),
   guestPhotoUrl: (token: string, id: string) => `/api/v1/guest/${token}/photos/${id}`,
   shared: (token: string) => request<SharedView>(`/shared/${token}`),

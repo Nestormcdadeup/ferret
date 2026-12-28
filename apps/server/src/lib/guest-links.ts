@@ -13,15 +13,21 @@
  *   never one that was read as a receipt or a serial number label.
  * - Things marked `hiddenFromGuests`, and whatever is inside a hidden box, are left out; so are gone and wanted things, and what
  *   nobody has named yet.
+ *
+ * **Labels** (`guestLink.labels`, off unless switched on): someone signed out who scans the QR label on a box, a thing or a
+ * place that such a link covers sees that one, and what's inside it — never the rest of the link's area. A label's code is
+ * short enough to guess, so every label that doesn't open answers alike (made up, blank, hidden or not covered), and an
+ * address that keeps missing has to wait (`labelMissed`).
  */
 import type { CategoryField, GuestAccess, GuestLinkInput, GuestLinkPatch, GuestLinkSummary, GuestView } from "@ferret/shared";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, like, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { attachment, collection, guestLink, item, location, property, user } from "../db/schema";
+import { attachment, collection, guestLink, item, label, location, property, rateLimit, user } from "../db/schema";
 import { categoryInfo } from "./catalog";
 import type { FileStore } from "./files";
 import { householdLocale } from "./household-time";
 import { type Caller, descendants, insideOf, itemScope, listLocations, logActivity, notFound } from "./inventory";
+import { normalizeCode } from "./labels";
 import { openLoansFor } from "./loans";
 import { PHOTO_ORDER } from "./photo-order";
 import { featureOn, requireFeature } from "./plan";
@@ -58,6 +64,7 @@ async function summary(v: Caller, files: FileStore, r: Row, by: string | null): 
     name: r.name,
     area: await areaOf(v, r),
     details: r.details ?? [],
+    labels: r.labels,
     on: r.on,
     token: await files.open(v.householdId, sealLabel(r.id), r.tokenSealed),
     createdAt: r.createdAt.toISOString(),
@@ -97,6 +104,7 @@ export async function createGuestLink(v: Caller, files: FileStore, input: GuestL
     name: input.name,
     ...area,
     details: area.collectionId ? (input.details ?? []) : null,
+    labels: !area.collectionId && input.labels === true,
     tokenHash: await hashToken(token),
     tokenSealed: await files.seal(v.householdId, sealLabel(id), token),
     createdBy: v.userId,
@@ -110,7 +118,8 @@ export async function updateGuestLink(v: Caller, files: FileStore, id: string, i
   const [was] = await v.db.select().from(guestLink).where(linkIn(v, id));
   if (!was) throw notFound("Guest link");
   if (input.on && !was.on) await requireFeature(v, "shareLinks");
-  await v.db.update(guestLink).set({ name: input.name ?? was.name, on: input.on ?? was.on, details: was.collectionId ? (input.details ?? was.details) : null }).where(linkIn(v, id));
+  await v.db.update(guestLink).set({ name: input.name ?? was.name, on: input.on ?? was.on, details: was.collectionId ? (input.details ?? was.details) : null, labels: !was.collectionId && (input.labels ?? was.labels) }).where(linkIn(v, id));
+  if (input.labels !== undefined && !was.collectionId && input.labels !== was.labels) await logActivity(v, "guest.update", id, `Turned ${input.labels ? "on" : "off"} labels for guests: ${input.name ?? was.name}`);
   if (input.on !== undefined && input.on !== was.on) await logActivity(v, "guest.update", id, `Turned ${input.on ? "on" : "off"} a guest link: ${input.name ?? was.name}`);
   return linkOf(v, files, id);
 }
@@ -181,7 +190,15 @@ const covers = (g: Pick<Row, "everything" | "locationId" | "itemId" | "collectio
  * Whether guests can see a thing, and through which links (its page says so) — or, for a box, a place or a collection, what's in it.
  * Names only: the links themselves are for owners and admins.
  */
-export async function guestAccess(v: Caller, target: { itemId: string } | { locationId: string } | { collectionId: string }): Promise<GuestAccess> {
+export async function guestAccess(v: Caller, target: Target): Promise<GuestAccess> {
+  const { links, hidden, hiddenIn } = await linksOver(v, target);
+  return { links: links.map((g) => ({ id: g.id, name: g.name })), hidden, hiddenIn };
+}
+
+type Target = { itemId: string } | { locationId: string } | { collectionId: string };
+
+/** The links that are on and cover it, and whether it's hidden all the same. */
+async function linksOver(v: Caller, target: Target): Promise<{ links: Row[]; hidden: boolean; hiddenIn: GuestAccess["hiddenIn"] }> {
   const none = { links: [], hidden: false, hiddenIn: null };
   let placeIds: string[] = [];
   let collectionId: string | null = null;
@@ -209,7 +226,7 @@ export async function guestAccess(v: Caller, target: { itemId: string } | { loca
   }
   if (!(await featureOn(v, "shareLinks"))) return { links: [], hidden, hiddenIn };
   const links = await v.db.select().from(guestLink).where(and(eq(guestLink.householdId, v.householdId), eq(guestLink.on, true))).orderBy(guestLink.name);
-  return { links: links.filter((g) => covers(g, placeIds, boxIds, collectionId)).map((g) => ({ id: g.id, name: g.name })), hidden, hiddenIn };
+  return { links: links.filter((g) => covers(g, placeIds, boxIds, collectionId)), hidden, hiddenIn };
 }
 
 /** What only paper and labels have: a photo the AI read any of these from isn't a picture of the thing. */
@@ -249,18 +266,66 @@ export async function openGuestLink(deps: Caller["deps"], token: string) {
   return { link, v };
 }
 
+/** A link, or the part of one a label shows: `single`, for a label on one thing that isn't a box. */
+type Shown = Row & { single?: boolean };
+
+/** What a QR label shows someone signed out: its box, thing or place, when a link with labels on covers it — else null. */
+export async function openGuestLabel(deps: Caller["deps"], code: string): Promise<{ link: Shown; v: Caller } | null> {
+  const { db } = deps;
+  const [tag] = await db.select().from(label).where(eq(label.code, normalizeCode(code)));
+  if (!tag || (!tag.itemId && !tag.locationId)) return null;
+  const at: Caller = { deps, db, householdId: tag.householdId, userId: "", ...(await householdLocale(db, tag.householdId)), via: "web" };
+  const target = tag.itemId ? { itemId: tag.itemId } : { locationId: tag.locationId! };
+  const over = await linksOver(at, target).catch((err) => {
+    if (err instanceof HTTPException && err.status === 404) return null; // what it was on is gone
+    throw err;
+  });
+  const link = over && !over.hidden && !over.hiddenIn ? over.links.find((g) => g.labels) : undefined;
+  if (!link) return null;
+  const [on] = tag.itemId
+    ? await db.select({ name: item.name, box: item.isContainer }).from(item).where(and(eq(item.id, tag.itemId), itemScope(at)))
+    : await db.select({ name: location.name, box: sql<boolean>`1` }).from(location).where(and(eq(location.id, tag.locationId!), eq(location.householdId, tag.householdId), isNull(location.deletedAt)));
+  if (!on || on.name === PLACEHOLDER) return null;
+  // Only this one: what else the link covers isn't the label's to show.
+  return {
+    v: { ...at, userId: link.createdBy ?? "" },
+    link: { ...link, name: on.name, everything: false, collectionId: null, details: [], itemId: tag.itemId, locationId: tag.itemId ? null : tag.locationId, single: !on.box },
+  };
+}
+
+/** Labels that opened nothing, from one address: this many in this long, and it waits. */
+const MISSES = 20;
+const MISS_WINDOW_MS = 10 * 60 * 1000;
+const missKey = async (address: string | null) => `guest-label:${await hashToken(address ?? "unknown")}`;
+
+/** Whether an address has to wait before trying another label. */
+export async function labelsBlocked(db: Caller["db"], address: string | null, now = Date.now()) {
+  const [row] = await db.select().from(rateLimit).where(eq(rateLimit.key, await missKey(address)));
+  return Boolean(row && row.count >= MISSES && now - row.lastRequest < MISS_WINDOW_MS);
+}
+
+/** Counts a label that opened nothing (kept beside the sign-in limits; `lastRequest` is when this count began). */
+export async function labelMissed(db: Caller["db"], address: string | null, now = Date.now()) {
+  const over = sql`${rateLimit.lastRequest} <= ${now - MISS_WINDOW_MS}`;
+  await db.delete(rateLimit).where(and(like(rateLimit.key, "guest-label:%"), over)); // old counts, everyone's
+  await db
+    .insert(rateLimit)
+    .values({ id: crypto.randomUUID(), key: await missKey(address), count: 1, lastRequest: now })
+    .onConflictDoUpdate({ target: rateLimit.key, set: { count: sql`${rateLimit.count} + 1` } });
+}
+
 /** The things in a link's area that guests may see. */
-async function thingsShown(v: Caller, g: Row) {
+async function thingsShown(v: Caller, g: Shown) {
   const where = [itemScope(v)];
   if (g.locationId) where.push(inList(item.locationId, await descendants(v, g.locationId)));
   if (g.itemId) {
     const [box] = await v.db.select(thing).from(item).where(and(eq(item.id, g.itemId), itemScope(v)));
     if (!box || box.hidden || (await boxesAbove(v, box.containerItemId)).some((b) => b.hidden)) return [];
-    where.push(inList(item.id, await insideOf(v, g.itemId)));
+    where.push(g.single ? eq(item.id, g.itemId) : inList(item.id, await insideOf(v, g.itemId)));
   }
   if (g.collectionId) where.push(eq(item.collectionId, g.collectionId));
   const rows = await v.db
-    .select({ ...thing, quantity: item.quantity, brand: item.brand, model: item.model, customFields: item.customFields })
+    .select({ ...thing, isContainer: item.isContainer, quantity: item.quantity, brand: item.brand, model: item.model, customFields: item.customFields })
     .from(item)
     .where(and(...where))
     // A collection in its own order (volumes), then by name.
@@ -277,7 +342,7 @@ async function thingsShown(v: Caller, g: Row) {
 }
 
 /** What the link shows now. Counts the opening. */
-export async function guestView(v: Caller, g: Row): Promise<GuestView> {
+export async function guestView(v: Caller, g: Shown): Promise<GuestView> {
   const things = await thingsShown(v, g);
   const ids = things.map((r) => r.id);
   const [pictures, places, properties, loans, area, fields] = await Promise.all([
@@ -304,6 +369,24 @@ export async function guestView(v: Caller, g: Row): Promise<GuestView> {
     }
     return names.filter(Boolean);
   };
+  // Level by level: each thing is in the nearest box guests see, else its place; a place is in the one around it.
+  const shown = new Set(ids);
+  const levels = new Map<string, { id: string; name: string; in: string | null }>();
+  const placeIn = (locationId: string | null): string | null => {
+    const at = placeById.get(locationId ?? "");
+    if (!at || at.id === g.locationId || g.itemId) return null;
+    if (!levels.has(at.id)) {
+      const level = { id: at.id, name: at.name, in: null as string | null };
+      levels.set(at.id, level); // before going up, so a loop ends
+      if (at.parentId) level.in = placeIn(at.parentId);
+      else if (g.everything && properties.length > 1 && propertyName.has(at.propertyId)) {
+        levels.set(at.propertyId, { id: at.propertyId, name: propertyName.get(at.propertyId)!, in: null });
+        level.in = at.propertyId;
+      }
+    }
+    return at.id;
+  };
+  const inside = new Map(things.map((r) => [r.id, r.boxes.find((b) => shown.has(b.id))?.id ?? placeIn(r.locationId)]));
   await v.db.update(guestLink).set({ views: sql`${guestLink.views} + 1`, lastViewedAt: new Date() }).where(eq(guestLink.id, g.id));
   const areaName = area && "name" in area && area.kind !== "collection" ? area.name : null;
   // Only what was ticked, and only for a collection's link.
@@ -311,9 +394,11 @@ export async function guestView(v: Caller, g: Row): Promise<GuestView> {
   const extras = fields.filter((f) => shows.has(`field:${f.key}`));
   return {
     name: g.name,
+    ...(!g.collectionId && { places: [...levels.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })) }),
     things: things.map((r) => ({
       id: r.id,
       name: r.name,
+      ...(!g.collectionId && { in: inside.get(r.id) ?? null, box: r.isContainer }),
       where: [...(g.itemId ? [] : pathTo(r.locationId)), ...r.boxes.map((b) => b.name).reverse()].join(" › ") || areaName,
       photoId: pictures.get(r.id)?.id ?? null,
       // Not where it belongs just now: packed or lent out, or nobody can find it. Not why, or who has it.
@@ -331,7 +416,7 @@ export async function guestView(v: Caller, g: Row): Promise<GuestView> {
 }
 
 /** The small copy of a photo a link may show: the one picture of a thing it shows. */
-export async function guestPhoto(v: Caller, g: Row, attachmentId: string) {
+export async function guestPhoto(v: Caller, g: Shown, attachmentId: string) {
   const none = () => new HTTPException(404, { message: "Not here" });
   const [file] = await v.db
     .select({ id: attachment.id, itemId: attachment.itemId })
@@ -341,7 +426,7 @@ export async function guestPhoto(v: Caller, g: Row, attachmentId: string) {
   const [it] = await v.db.select(thing).from(item).where(and(eq(item.id, file.itemId), itemScope(v)));
   if (!it || it.hidden || it.name === PLACEHOLDER) throw none();
   const boxes = await boxesAbove(v, it.containerItemId);
-  if (boxes.some((b) => b.hidden) || !covers(g, g.locationId ? await placesAbove(v, it.locationId) : [], boxes.map((b) => b.id), it.collectionId)) throw none();
+  if (boxes.some((b) => b.hidden) || !(g.single ? it.id === g.itemId : covers(g, g.locationId ? await placesAbove(v, it.locationId) : [], boxes.map((b) => b.id), it.collectionId))) throw none();
   const picture = (await picturesOf(v, [it.id])).get(it.id);
   if (picture?.id !== file.id) throw none();
   return { householdId: v.householdId, key: picture.key };

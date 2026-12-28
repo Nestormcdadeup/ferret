@@ -87,6 +87,7 @@ const check = (ok: boolean) => {
   if (!ok) throw notFound();
 };
 const TOKEN = /^[\w-]{20,100}$/;
+const guestLevel = (search: Record<string, unknown>): { at?: string } => (typeof search.at === "string" ? { at: search.at } : {});
 
 const rootRoute = createRootRoute({ component: App, notFoundComponent: () => <NotFound /> });
 
@@ -105,12 +106,15 @@ const guestRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "g/$token",
   staticData: { name: "guest" },
+  // The box or place being looked at, so Back goes up a level.
+  validateSearch: guestLevel,
   loader: ({ params }) => {
     check(TOKEN.test(params.token));
     return Guest.preload?.();
   },
   component: function GuestLink() {
-    return <Guest token={guestRoute.useParams().token} />;
+    const { token } = guestRoute.useParams();
+    return <Guest token={token} at={guestRoute.useSearch().at} />;
   },
 });
 // No account needed: a share link, and a borrower's link from a reminder email.
@@ -283,6 +287,7 @@ const labelRoute = createRoute({
   getParentRoute: () => screensRoute,
   path: "l/$code",
   staticData: { name: "label" },
+  validateSearch: guestLevel, // signed out, a label can open for guests (App.tsx SignedIn)
   loader: ({ params }) => check(/^[0-9A-Za-z]+$/.test(params.code)),
   component: function ScannedLabel() {
     return <LabelLanding code={labelRoute.useParams().code} householdId={useHousehold().householdId} />;

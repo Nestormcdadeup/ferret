@@ -3,10 +3,11 @@
  * an API key). `/api/v1/guest/:token` is what one opens, with no account: names, places and small photos.
  */
 import { guestLinkInput, guestLinkPatch } from "@ferret/shared";
-import { Hono } from "hono";
+import { getIP } from "better-auth/api";
+import { type Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { type AppEnv, body, callerOf, requireHousehold, requireSession, requireUser } from "../lib/context";
-import { createGuestLink, deleteGuestLink, guestPhoto, guestView, listGuestLinks, openGuestLink, replaceGuestLink, updateGuestLink } from "../lib/guest-links";
+import { createGuestLink, deleteGuestLink, guestPhoto, guestView, labelMissed, labelsBlocked, listGuestLinks, openGuestLabel, openGuestLink, replaceGuestLink, updateGuestLink } from "../lib/guest-links";
 
 export const guestLinks = new Hono<AppEnv>();
 guestLinks.use(requireUser, requireHousehold, requireSession, async (c, next) => {
@@ -30,14 +31,35 @@ guest.use(async (c, next) => {
   c.header("X-Robots-Tag", "noindex, nofollow");
   c.header("Referrer-Policy", "no-referrer");
 });
+/** The QR label on a box, a thing or a place, scanned signed out: that one, when a guest link with labels on covers it. */
+const openLabel = async (c: Context<AppEnv>) => {
+  const { db } = c.var;
+  const address = getIP(c.req.raw, c.var.auth.options) ?? null; // as the sign-in limits know it: not what a visitor claims
+  if (await labelsBlocked(db, address)) throw new HTTPException(429, { message: "Too many labels that don't open. Try again in a few minutes" });
+  const found = await openGuestLabel(c.var.deps, c.req.param("code") ?? "");
+  if (found) return found;
+  await labelMissed(db, address);
+  throw new HTTPException(404, { message: "This label doesn't open for guests" });
+};
+guest.get("/label/:code", async (c) => {
+  const { link, v } = await openLabel(c);
+  return c.json(await guestView(v, link));
+});
+guest.get("/label/:code/photos/:id", async (c) => {
+  const { link, v } = await openLabel(c);
+  return sendPhoto(c, await guestPhoto(v, link, c.req.param("id")));
+});
 guest.get("/:token", async (c) => {
   const { link, v } = await openGuestLink(c.var.deps, c.req.param("token"));
   return c.json(await guestView(v, link));
 });
 guest.get("/:token/photos/:id", async (c) => {
   const { link, v } = await openGuestLink(c.var.deps, c.req.param("token"));
-  const photo = await guestPhoto(v, link, c.req.param("id"));
+  return sendPhoto(c, await guestPhoto(v, link, c.req.param("id")));
+});
+
+async function sendPhoto(c: Context<AppEnv>, photo: { householdId: string; key: string }) {
   const bytes = await c.var.files.get(photo.householdId, photo.key);
   if (!bytes) throw new HTTPException(404, { message: "That photo is missing" });
   return c.body(bytes, 200, { "Content-Type": "image/webp", "Content-Length": String(bytes.length), "X-Content-Type-Options": "nosniff" });
-});
+}

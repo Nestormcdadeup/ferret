@@ -1,0 +1,1 @@
+ALTER TABLE `guest_link` ADD `labels` integer DEFAULT false NOT NULL;

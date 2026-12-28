@@ -1,9 +1,9 @@
 /** Guest links: a printed code that shows what's in a place, a box or everywhere — name, photo and place, nothing else. */
 import type { GuestAccess, GuestLinkSummary, GuestView } from "@ferret/shared";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { redactTokens } from "../src/app";
-import { attachment, collection, member } from "../src/db/schema";
+import { attachment, collection, member, rateLimit } from "../src/db/schema";
 import { photo, setup } from "./helpers";
 
 type Setup = Awaited<ReturnType<typeof setup>>;
@@ -54,11 +54,15 @@ describe("guest links", () => {
     // Exactly these fields: a new one has to be added here on purpose.
     expect(JSON.parse(text)).toEqual({
       name: "Garage",
+      places: [
+        { id: g.cabinet, name: "Cabinet", in: null },
+        { id: g.drawer, name: "Drawer 2", in: g.cabinet },
+      ],
       things: [
-        { id: expect.any(String), name: "Bits", where: "Cabinet › Red box", photoId: null, away: false },
-        { id: lent.id, name: "Jack", where: "Garage", photoId: null, away: true },
-        { id: pliers.id, name: "Knipex pliers", where: "Cabinet › Drawer 2", photoId: shot.id, away: false },
-        { id: box.id, name: "Red box", where: "Cabinet", photoId: null, away: false },
+        { id: expect.any(String), name: "Bits", in: box.id, box: false, where: "Cabinet › Red box", photoId: null, away: false },
+        { id: lent.id, name: "Jack", in: null, box: false, where: "Garage", photoId: null, away: true },
+        { id: pliers.id, name: "Knipex pliers", in: g.drawer, box: false, where: "Cabinet › Drawer 2", photoId: shot.id, away: false },
+        { id: box.id, name: "Red box", in: g.cabinet, box: true, where: "Cabinet", photoId: null, away: false },
       ],
     });
 
@@ -162,7 +166,7 @@ describe("guest links", () => {
     expect((await send(ann, "PATCH", `/api/v1/guest-links/${link.id}`, { details: ["valueCents"] })).status).toBe(422);
     // A place's link never shows them, whatever is asked.
     const place = await make(ann, { name: "Garage", locationId: g.garage, details });
-    expect(Object.keys((await g.see(place.token)).things[0]!)).toEqual(["id", "name", "where", "photoId", "away"]);
+    expect(Object.keys((await g.see(place.token)).things[0]!)).toEqual(["id", "name", "in", "box", "where", "photoId", "away"]);
 
     expect((await g.access("items", pla.id)).links.map((l) => l.name)).toEqual(["Filament", "Garage"]);
     expect((await json<GuestAccess>(ann.as(`/api/v1/collections/${filament.id}/guest-access`))).links.map((l) => l.name)).toEqual(["Filament"]);
@@ -175,6 +179,98 @@ describe("guest links", () => {
     // Purged for good (30 days on): the link goes with it, rather than standing in the way.
     await g.db.delete(collection).where(eq(collection.id, filament.id));
     expect((await json<{ data: { name: string }[] }>(ann.as("/api/v1/guest-links"))).data.map((l) => l.name)).toEqual(["Garage"]);
+  });
+
+  it("says what each thing is directly in, from the top of the link's area down", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const box = await ann.addItem({ name: "Red box", isContainer: true, locationId: g.cabinet });
+    const unnamed = await ann.addItem({ name: "New item", isContainer: true, containerItemId: box.id });
+    await ann.addItem({ name: "Bits", containerItemId: unnamed.id }); // in a box guests don't see: the one around it
+    await ann.addItem({ name: "Jack", locationId: g.garage });
+    await ann.addItem({ name: "Loose" });
+    const levels = async (area: object) => {
+      const v = await g.see((await make(ann, { name: "x", ...area })).token);
+      const name = (id?: string | null) => [...v.places!, ...v.things].find((x) => x.id === id)?.name ?? id;
+      return [...v.places!, ...v.things].map((x) => [x.name, name(x.in)]);
+    };
+    expect(await levels({ locationId: g.cabinet })).toEqual([["Bits", "Red box"], ["Red box", null]]);
+    expect(await levels({ itemId: box.id })).toEqual([["Bits", null]]);
+    const all = [["Cabinet", "Garage"], ["Garage", null], ["Bits", "Red box"], ["Jack", "Garage"], ["Loose", null], ["Red box", "Cabinet"]];
+    expect(await levels({ everything: true })).toEqual(all);
+    // Two houses: they're the top level.
+    const cabin = await json<{ id: string }>(send(ann, "POST", "/api/v1/properties", { name: "Cabin" }));
+    const loft = await json<{ id: string }>(send(ann, "POST", "/api/v1/locations", { propertyId: cabin.id, name: "Loft" }));
+    await ann.addItem({ name: "Skis", locationId: loft.id });
+    expect(await levels({ everything: true })).toEqual(expect.arrayContaining([["Cabin", null], ["Home", null], ["Loft", "Cabin"], ["Garage", "Home"], ["Skis", "Loft"]]));
+  });
+
+  it("opens a label for someone signed out only when a link says so, and only what it's on", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const box = await ann.addItem({ name: "Red box", isContainer: true, locationId: g.cabinet });
+    const tin = await ann.addItem({ name: "Tin", isContainer: true, containerItemId: box.id });
+    const bits = await ann.addItem({ name: "Bits", containerItemId: tin.id, notes: "SECRET" });
+    const jack = await ann.addItem({ name: "Jack", locationId: g.garage, serialNumber: "SECRET" });
+    const tv = await ann.addItem({ name: "TV", locationId: g.den });
+    const shot = await ann.upload(bits.id, await photo(), "bits.jpg");
+    const jackShot = await ann.upload(jack.id, await photo(), "jack.jpg");
+    const codeFor = async (target: object) => (await json<{ code: string }>(send(ann, "POST", "/api/v1/labels/for", target))).code;
+    const codes = { box: await codeFor({ itemId: box.id }), jack: await codeFor({ itemId: jack.id }), cabinet: await codeFor({ locationId: g.cabinet }), tv: await codeFor({ itemId: tv.id }) };
+    const [blank] = (await json<{ codes: string[] }>(send(ann, "POST", "/api/v1/labels/blank", { count: 1 }))).codes;
+    const scan = (code: string, rest = "") => g.open("label", `/${code}${rest}`);
+
+    const link = await make(ann, { name: "Garage", locationId: g.garage });
+    expect(link.labels).toBe(false);
+    expect((await scan(codes.box)).status).toBe(404); // covered by a link, but labels aren't switched on
+    expect(await json(send(ann, "PATCH", `/api/v1/guest-links/${link.id}`, { labels: true }))).toMatchObject({ labels: true, on: true, name: "Garage" });
+
+    const res = await scan(codes.box.toLowerCase());
+    expect([res.status, res.headers.get("cache-control")]).toEqual([200, "no-store"]);
+    const text = await res.text();
+    expect(text).not.toContain("SECRET");
+    expect(text).not.toContain("Garage"); // nor where it stands, nor what's around it
+    expect(JSON.parse(text)).toMatchObject({ name: "Red box", places: [], things: [{ name: "Bits", in: tin.id }, { name: "Tin", in: null, box: true }] });
+    expect((await json<GuestView>(scan(codes.jack))).things.map((t) => t.name)).toEqual(["Jack"]);
+    expect((await json<GuestView>(scan(codes.cabinet))).things.map((t) => t.name)).toEqual(["Bits", "Red box", "Tin"]);
+    // Photos: what that label shows, and no other.
+    expect((await scan(codes.box, `/photos/${shot.id}`)).headers.get("content-type")).toBe("image/webp");
+    expect((await scan(codes.jack, `/photos/${jackShot.id}`)).status).toBe(200);
+    expect((await scan(codes.box, `/photos/${jackShot.id}`)).status).toBe(404);
+    expect((await scan(codes.jack, `/photos/${shot.id}`)).status).toBe(404);
+
+    // Not covered, blank, made up: one answer for all.
+    const answers = await Promise.all([codes.tv, blank!, "ZZZZZZ"].map(async (code) => { const r = await scan(code); return [r.status, await r.text()]; }));
+    expect(new Set(answers.map((a) => JSON.stringify(a))).size).toBe(1);
+    expect(answers[0]![0]).toBe(404);
+
+    // Hidden, or the link off: closed. A new code for the link leaves its labels as they are.
+    await send(ann, "POST", `/api/v1/guest-links/${link.id}/replace`);
+    expect((await scan(codes.box)).status).toBe(200);
+    await send(ann, "PATCH", `/api/v1/items/${box.id}`, { hiddenFromGuests: true });
+    expect((await scan(codes.box)).status).toBe(404);
+    expect((await json<GuestView>(scan(codes.cabinet))).things).toEqual([]);
+    await send(ann, "PATCH", `/api/v1/guest-links/${link.id}`, { on: false });
+    expect((await scan(codes.jack)).status).toBe(404);
+    // A collection's link never opens labels.
+    const shelf = await json<{ id: string }>(send(ann, "POST", "/api/v1/collections", { name: "Shelf" }));
+    expect(await make(ann, { name: "Shelf", collectionId: shelf.id, labels: true })).toMatchObject({ labels: false });
+  });
+
+  it("makes an address that keeps guessing labels wait, and lets it try again later", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const jack = await ann.addItem({ name: "Jack", locationId: g.garage });
+    const { code } = await json<{ code: string }>(send(ann, "POST", "/api/v1/labels/for", { itemId: jack.id }));
+    await make(ann, { name: "Garage", locationId: g.garage, labels: true });
+    const scan = async (c: string) => (await g.open("label", `/${c}`)).status;
+    for (let i = 0; i < 25; i++) expect(await scan(code)).toBe(200); // opening real ones never counts
+    for (let i = 0; i < 20; i++) expect(await scan("ZZZZZ" + (i % 10))).toBe(404);
+    expect([await scan("ZZZZZZ"), await scan(code)]).toEqual([429, 429]);
+    await g.db.update(rateLimit).set({ lastRequest: Date.now() - 11 * 60_000 }).where(like(rateLimit.key, "guest-label:%"));
+    expect(await scan(code)).toBe(200);
+    expect(await scan("ZZZZZZ")).toBe(404);
+    expect(await scan(code)).toBe(200); // counting from one again
   });
 
   it("hides what's hidden from guests, and what's in a hidden box", async () => {
