@@ -237,6 +237,7 @@ export async function importItemZip(
   if (int(it.lifespanYears) != null) raw.lifespanYears = int(it.lifespanYears);
   if (int(it.minQuantity) != null) raw.minQuantity = int(it.minQuantity);
   if (it.favorite === true) raw.favorite = true;
+  if (it.hiddenFromGuests === true) raw.hiddenFromGuests = true;
   if (it.isContainer === true) raw.isContainer = true;
   if (it.wanted === true) raw.wanted = true;
   const usage = usageUnits.find((u) => u === it.usageUnit);

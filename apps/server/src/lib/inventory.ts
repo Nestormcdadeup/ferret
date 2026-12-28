@@ -1159,6 +1159,7 @@ async function describeChanges(
   }
   if (JSON.stringify(was.links ?? []) !== JSON.stringify(now.links ?? [])) out.push("links edited");
   if (JSON.stringify(was.customFields ?? {}) !== JSON.stringify(now.customFields ?? {})) out.push("details edited");
+  if (was.hiddenFromGuests !== now.hiddenFromGuests) out.push(now.hiddenFromGuests ? "hidden from guests" : "no longer hidden from guests");
   if (was.favorite !== now.favorite) out.push(now.favorite ? "marked a favourite" : "no longer a favourite");
   const text = moved && !out.length ? `Moved ${now.name}: ${moved}` : moved ? `Moved ${now.name}: ${moved}; ${out.join("; ")}` : out.length ? `${now.name}: ${out.join("; ")}` : `Updated ${now.name}`;
   return text.length > 500 ? `${text.slice(0, 499)}…` : text;

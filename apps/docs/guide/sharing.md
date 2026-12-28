@@ -1,7 +1,7 @@
 # Share links
 
 A **share link** shows part of your inventory to someone without a Ferret account — an insurance adjuster after a
-claim, an executor, a family member — read-only, for a while.
+claim, an executor, a family member — read-only, for a while. (For a code on the garage cabinet that shows what's in it, see [guest links](./guest-links).)
 
 On a hosted Ferret, share links may come with some plans only — see [Plan and usage](./plan-and-usage).
 

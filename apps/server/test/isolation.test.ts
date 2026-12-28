@@ -6,7 +6,7 @@
  *   - nothing Bob gets back contains ANNSECRET (or Ann's photo's bytes);
  *   - a route aimed at one of Ann's things (an id in its path) answers 4xx;
  *   - every row of Ann's household is exactly as it was (Bob changed and deleted nothing of hers).
- * Routes that need no sign-in (share and borrower links, invitations) are left out: their token is the credential.
+ * Routes that need no sign-in (share, guest and borrower links, invitations) are left out: their token is the credential.
  */
 import { eq, getTableColumns, is } from "drizzle-orm";
 import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
@@ -104,6 +104,7 @@ async function annHousehold() {
   const pairing = await make("POST", `/api/v1/items/${drill.id}/pairing`, { code: "482-39-517", label: `${SECRET} hub` });
   const batch = await make<{ batchId: string }>("POST", "/api/v1/import", { source: "csv", name: `${SECRET}.csv`, rows: [{ name: `${SECRET} imported` }] });
   const share = await make("POST", "/api/v1/shares", { kind: "report", label: `${SECRET} claim`, days: 30 });
+  const guest = await make("POST", "/api/v1/guest-links", { name: `${SECRET} garage`, locationId: garage.id });
   const coverage = await make("POST", "/api/v1/coverage", { label: `${SECRET} policy`, limitCents: 100000, scope: "all" });
   const { codes } = await make<{ codes: string[] }>("POST", "/api/v1/labels/blank", { count: 1 });
   await make("PUT", `/api/v1/labels/${codes[0]}`, { itemId: box.id });
@@ -159,6 +160,7 @@ async function annHousehold() {
     collections: collection.id,
     templates: template.id,
     shares: share.id,
+    "guest-links": guest.id,
     loans: loan.id,
     coverage: coverage.id,
     "labels/own": own.ownLabel.id,

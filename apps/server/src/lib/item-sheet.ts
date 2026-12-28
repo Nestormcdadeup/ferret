@@ -353,6 +353,7 @@ function itemData(v: Caller, g: Gathered, paths: Map<string, string>, madeAt: Da
       lifespanYears: it.lifespanYears ?? null,
       notes: g.parts.has("notes") ? (it.notes ?? null) : null,
       favorite: it.favorite,
+      hiddenFromGuests: it.hiddenFromGuests,
       heir: it.heir ?? null,
       isContainer: it.isContainer,
       wanted: it.wanted ?? false,

@@ -56,6 +56,8 @@ const InviteScreen = lazyRouteComponent(() => import("./Invite"), "InviteScreen"
 const Report = lazyRouteComponent(() => import("./Report"), "Report");
 const Settings = lazyRouteComponent(() => import("./Settings"), "Settings");
 const Shared = lazyRouteComponent(() => import("./Shared"), "Shared");
+const Guest = lazyRouteComponent(() => import("./Guest"), "Guest");
+const GuestCode = lazyRouteComponent(() => import("./GuestLinks"), "GuestCode");
 const ShareIn = lazyRouteComponent(() => import("./ShareIn"), "ShareIn");
 const Shopping = lazyRouteComponent(() => import("./Shopping"), "Shopping");
 const Walkthrough = lazyRouteComponent(() => import("./Walkthrough"), "Walkthrough");
@@ -95,6 +97,19 @@ const inviteRoute = createRoute({
   loader: () => InviteScreen.preload?.(),
   component: function Invite() {
     return <InviteScreen id={inviteRoute.useParams().id} />;
+  },
+});
+// No account needed: what a guest link's printed code opens.
+const guestRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "g/$token",
+  staticData: { name: "guest" },
+  loader: ({ params }) => {
+    check(TOKEN.test(params.token));
+    return Guest.preload?.();
+  },
+  component: function GuestLink() {
+    return <Guest token={guestRoute.useParams().token} />;
   },
 });
 // No account needed: a share link, and a borrower's link from a reminder email.
@@ -270,6 +285,15 @@ const labelRoute = createRoute({
   loader: ({ params }) => check(/^[0-9A-Za-z]+$/.test(params.code)),
   component: function ScannedLabel() {
     return <LabelLanding code={labelRoute.useParams().code} householdId={useHousehold().householdId} />;
+  },
+});
+const guestCodeRoute = createRoute({
+  getParentRoute: () => screensRoute,
+  path: "guest-code/$id",
+  staticData: { name: "guest-code" },
+  loader: () => GuestCode.preload?.(),
+  component: function GuestCodeScreen() {
+    return <GuestCode householdId={useHousehold().householdId} id={guestCodeRoute.useParams().id} />;
   },
 });
 const labelsRoute = createRoute({
@@ -456,6 +480,7 @@ const importRoutes = ([
 
 const routeTree = rootRoute.addChildren([
   inviteRoute,
+  guestRoute,
   sharedRoute,
   borrowerRoute,
   unlockRoute,
@@ -475,6 +500,7 @@ const routeTree = rootRoute.addChildren([
     labelRoute,
     donationsRoute,
     labelsRoute,
+    guestCodeRoute,
     shareRoute,
     walkthroughRoute,
     roomScanRoute,

@@ -33,6 +33,7 @@ opened by apps or people who can't:
 | --- | --- | --- |
 | `/calendar/` | your phone's Calendar app, subscribing to [the reminders feed](../guide/reminders) | the calendar stops updating |
 | `/s/`, `/api/v1/shared/` | an insurer or anyone else you send a [share link](../guide/sharing) | they see the proxy's sign-in page |
+| `/`, `/assets/`, `/api/v1/guest/` | a guest scanning a [guest link](../guide/guest-links)'s code | the same |
 | `/b/`, `/api/v1/borrowed/` | a borrower opening their [lending reminder](../guide/lending) | the same |
 | `/healthz` | an uptime monitor, if you have one | it reports Ferret down |
 | `/mcp`, `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/api/auth/oauth2/register`, `/api/auth/oauth2/token`, `/api/auth/oauth2/revoke` | [claude.ai's connectors and other apps that sign in](../guide/claude#claude-ai-and-other-apps-that-sign-in), from their servers | the app can't connect |

@@ -1,0 +1,196 @@
+/** Guest links: a printed code that shows what's in a place, a box or everywhere — name, photo and place, nothing else. */
+import type { GuestAccess, GuestLinkSummary, GuestView } from "@ferret/shared";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { redactTokens } from "../src/app";
+import { attachment, member } from "../src/db/schema";
+import { photo, setup } from "./helpers";
+
+type Setup = Awaited<ReturnType<typeof setup>>;
+type User = Awaited<ReturnType<Setup["user"]>>;
+const json = async <T>(res: Response | Promise<Response>) => (await (await res).json()) as T;
+const send = (u: User, method: string, url: string, data?: object) => u.as(url, { method, ...(data ? { body: JSON.stringify(data) } : {}) });
+const make = (u: User, data: object) => json<GuestLinkSummary>(send(u, "POST", "/api/v1/guest-links", data));
+
+async function garage() {
+  const s = await setup();
+  const ann = await s.user("ann");
+  const add = (url: string, data: object) => json<{ id: string }>(send(ann, "POST", url, data));
+  const home = await add("/api/v1/properties", { name: "Home" });
+  const place = (name: string, parentId?: string) => add("/api/v1/locations", { propertyId: home.id, name, parentId });
+  const garage = await place("Garage");
+  const cabinet = await place("Cabinet", garage.id);
+  const drawer = await place("Drawer 2", cabinet.id);
+  const den = await place("Den");
+  const open = (token: string, rest = "") => s.app.request(`/api/v1/guest/${token}${rest}`);
+  const see = (token: string) => json<GuestView>(open(token));
+  const access = (kind: "items" | "locations", id: string) => json<GuestAccess>(ann.as(`/api/v1/${kind}/${id}/guest-access`));
+  return { ...s, ann, garage: garage.id, cabinet: cabinet.id, drawer: drawer.id, den: den.id, open, see, access };
+}
+
+describe("guest links", () => {
+  it("shows a place's things — name, photo and where, and not a word more", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const pliers = await ann.addItem({ name: "Knipex pliers", locationId: g.drawer, valueCents: 4500, notes: "SECRET spare key", serialNumber: "SECRET-1", brand: "SECRET brand", description: "SECRET", tags: ["SECRET tag"], heir: "SECRET Sam" });
+    const shot = await ann.upload(pliers.id, await photo(), "SECRET.jpg");
+    const receipt = await ann.upload(pliers.id, await photo(), "SECRET-receipt.jpg");
+    const box = await ann.addItem({ name: "Red box", isContainer: true, locationId: g.cabinet });
+    await ann.addItem({ name: "Bits", containerItemId: box.id });
+    const lent = await ann.addItem({ name: "Jack", locationId: g.garage });
+    await send(ann, "POST", `/api/v1/items/${lent.id}/loans`, { direction: "lent", person: "SECRET Pat" });
+    const tv = await ann.addItem({ name: "TV", locationId: g.den });
+    const tvShot = await ann.upload(tv.id, await photo(), "tv.jpg");
+    await ann.addItem({ name: "Wanted wrench", locationId: g.garage, wanted: true });
+    const sold = await ann.addItem({ name: "Old saw", locationId: g.garage });
+    await send(ann, "PATCH", `/api/v1/items/${sold.id}`, { disposition: "sold" });
+
+    const link = await make(ann, { name: "Garage", locationId: g.garage });
+    expect(link).toMatchObject({ name: "Garage", area: { kind: "place", id: g.garage, name: "Garage" }, on: true, views: 0 });
+    const res = await g.open(link.token);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const text = await res.text();
+    expect(text).not.toContain("SECRET");
+    // Exactly these fields: a new one has to be added here on purpose.
+    expect(JSON.parse(text)).toEqual({
+      name: "Garage",
+      things: [
+        { id: expect.any(String), name: "Bits", where: "Cabinet › Red box", photoId: null, away: false },
+        { id: lent.id, name: "Jack", where: "Garage", photoId: null, away: true },
+        { id: pliers.id, name: "Knipex pliers", where: "Cabinet › Drawer 2", photoId: shot.id, away: false },
+        { id: box.id, name: "Red box", where: "Cabinet", photoId: null, away: false },
+      ],
+    });
+
+    // Its first photo, small — not its second (it may be a receipt), nor another room's, nor the original.
+    const small = await g.open(link.token, `/photos/${shot.id}`);
+    expect([small.status, small.headers.get("content-type")]).toEqual([200, "image/webp"]);
+    expect((await g.open(link.token, `/photos/${receipt.id}`)).status).toBe(404);
+    expect((await g.open(link.token, `/photos/${tvShot.id}`)).status).toBe(404);
+    expect((await g.open(link.token, `/files/${shot.id}`)).status).toBe(404);
+    // The token opens nothing else.
+    expect((await g.app.request(`/api/v1/shared/${link.token}`)).status).toBe(404);
+    expect(await json(ann.as("/api/v1/guest-links"))).toMatchObject({ data: [{ id: link.id, views: 1, lastViewedAt: expect.any(String) }] });
+    expect(redactTokens(`GET /api/v1/guest/${link.token}/photos/x`)).toBe("GET /api/v1/guest/…/photos/x");
+  });
+
+  it("never pictures a thing by its receipt or its serial number label, and leaves out what isn't named yet", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const towels = await ann.addItem({ name: "Towels", locationId: g.garage });
+    await ann.addItem({ name: "New item", locationId: g.garage });
+    const shots: string[] = [];
+    for (const n of [1, 2, 3]) shots.push((await ann.upload(towels.id, await photo(), `${n}.jpg`)).id);
+    await g.jobs.drain();
+    const read = (i: number, suggestions: object) => g.db.update(attachment).set({ analysis: { description: "", text: "", suggestions } }).where(eq(attachment.id, shots[i]!));
+    await read(0, { name: "Towels", purchasePriceCents: 1200 });
+    await read(1, { serialNumber: "X1" });
+    await read(2, { name: "Towels", brand: "Acme" });
+    const link = await make(ann, { name: "Garage", locationId: g.garage });
+    expect((await g.see(link.token)).things.map((t) => [t.name, t.photoId])).toEqual([["Towels", shots[2]]]);
+    expect(await Promise.all(shots.map(async (id) => (await g.open(link.token, `/photos/${id}`)).status))).toEqual([404, 404, 200]);
+    await read(2, { serialNumber: "X1" });
+    expect((await g.see(link.token)).things[0]!.photoId).toBeNull();
+  });
+
+  it("covers a cabinet, a box or everything, each apart, and a thing says which show it", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const box = await ann.addItem({ name: "Red box", isContainer: true, locationId: g.cabinet });
+    const tin = await ann.addItem({ name: "Tin", isContainer: true, containerItemId: box.id });
+    const bits = await ann.addItem({ name: "Bits", containerItemId: tin.id });
+    const jack = await ann.addItem({ name: "Jack", locationId: g.garage });
+    const loose = await ann.addItem({ name: "Loose" });
+    const names = async (l: GuestLinkSummary) => (await g.see(l.token)).things.map((t) => [t.name, t.where]);
+    const cabinet = await make(ann, { name: "Cabinet", locationId: g.cabinet });
+    const red = await make(ann, { name: "Red", itemId: box.id });
+    const all = await make(ann, { name: "All", everything: true });
+    expect(await names(cabinet)).toEqual([["Bits", "Red box › Tin"], ["Red box", "Cabinet"], ["Tin", "Red box"]]);
+    expect(await names(red)).toEqual([["Bits", "Tin"], ["Tin", "Red box"]]);
+    expect(await names(all)).toEqual([["Bits", "Garage › Cabinet › Red box › Tin"], ["Jack", "Garage"], ["Loose", null], ["Red box", "Garage › Cabinet"], ["Tin", "Garage › Cabinet › Red box"]]);
+
+    const by = async (kind: "items" | "locations", id: string) => (await g.access(kind, id)).links.map((l) => l.name);
+    expect(await by("items", bits.id)).toEqual(["All", "Cabinet", "Red"]);
+    expect(await by("items", box.id)).toEqual(["All", "Cabinet", "Red"]);
+    expect(await by("items", jack.id)).toEqual(["All"]);
+    expect(await by("items", loose.id)).toEqual(["All"]);
+    expect(await by("locations", g.drawer)).toEqual(["All", "Cabinet"]);
+    // Taken out of the cabinet: out of its link.
+    await send(ann, "PATCH", `/api/v1/items/${box.id}`, { locationId: g.den });
+    expect(await names(cabinet)).toEqual([]);
+    expect(await by("items", bits.id)).toEqual(["All", "Red"]);
+
+    // Exactly one area; a thing that isn't a box has nothing in it.
+    for (const bad of [{ name: "x" }, { name: "x", locationId: g.garage, everything: true }]) expect((await send(ann, "POST", "/api/v1/guest-links", bad)).status).toBe(422);
+    expect((await send(ann, "POST", "/api/v1/guest-links", { name: "x", itemId: jack.id })).status).toBe(404);
+  });
+
+  it("hides what's hidden from guests, and what's in a hidden box", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const safe = await ann.addItem({ name: "Safe", isContainer: true, locationId: g.garage });
+    const pouch = await ann.addItem({ name: "Pouch", isContainer: true, containerItemId: safe.id });
+    const ring = await ann.addItem({ name: "Ring", containerItemId: pouch.id });
+    const shot = await ann.upload(ring.id, await photo(), "ring.jpg");
+    const link = await make(ann, { name: "Garage", locationId: g.garage });
+    const inPouch = await make(ann, { name: "Pouch", itemId: pouch.id });
+    expect((await g.see(link.token)).things).toHaveLength(3);
+    expect((await send(ann, "PATCH", `/api/v1/items/${safe.id}`, { hiddenFromGuests: true })).status).toBe(200);
+    expect((await g.see(link.token)).things).toEqual([]);
+    expect((await g.see(inPouch.token)).things).toEqual([]); // a link on a box inside it, too
+    expect((await g.open(link.token, `/photos/${shot.id}`)).status).toBe(404);
+    expect(await g.access("items", safe.id)).toMatchObject({ hidden: true, hiddenIn: null });
+    expect(await g.access("items", ring.id)).toMatchObject({ hidden: false, hiddenIn: { id: safe.id, name: "Safe" } });
+    const history = await json<{ data: { summary: string }[] }>(ann.as(`/api/v1/items/${safe.id}/history`));
+    expect(history.data[0]!.summary).toContain("hidden from guests");
+  });
+
+  it("goes off and on, gets a new code, and stops when its place, its maker or it goes", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const status = async (token: string) => (await g.open(token)).status;
+    const link = await make(ann, { name: "Garage", locationId: g.garage });
+    const other = await make(ann, { name: "Den", locationId: g.den });
+    const change = (data: object) => json<GuestLinkSummary>(send(ann, "PATCH", `/api/v1/guest-links/${link.id}`, data));
+    expect(await change({ on: false, name: "Shop" })).toMatchObject({ on: false, name: "Shop", token: link.token });
+    expect([await status(link.token), await status(other.token)]).toEqual([410, 200]);
+    await change({ on: true });
+    expect(await status(link.token)).toBe(200);
+    const fresh = await json<GuestLinkSummary>(send(ann, "POST", `/api/v1/guest-links/${link.id}/replace`));
+    expect([await status(link.token), await status(fresh.token), await status(other.token)]).toEqual([404, 200, 200]);
+
+    // An admin who leaves: theirs is off, and the same code comes back when someone turns it on.
+    const bob = await g.user("bob");
+    const bobId = (await g.db.query.user.findFirst({ where: (u, { eq }) => eq(u.name, "bob") }))!.id;
+    await g.db.insert(member).values({ id: crypto.randomUUID(), organizationId: ann.householdId, userId: bobId, role: "admin", createdAt: new Date() });
+    const bobs = await json<GuestLinkSummary>(bob.as("/api/v1/guest-links", { method: "POST", headers: { "X-Household-Id": ann.householdId }, body: JSON.stringify({ name: "Bob's", everything: true }) }));
+    expect(await status(bobs.token)).toBe(200);
+    expect((await send(ann, "POST", "/api/auth/organization/remove-member", { memberIdOrEmail: "bob@example.com", organizationId: ann.householdId })).status).toBe(200);
+    expect(await status(bobs.token)).toBe(410);
+    expect((await send(ann, "PATCH", `/api/v1/guest-links/${bobs.id}`, { on: true })).status).toBe(200);
+    expect(await status(bobs.token)).toBe(200);
+
+    expect((await send(ann, "DELETE", `/api/v1/locations/${g.den}`)).status).toBeLessThan(300);
+    expect(await status(other.token)).toBe(404);
+    expect((await send(ann, "DELETE", `/api/v1/guest-links/${link.id}`)).status).toBe(204);
+    expect(await status(fresh.token)).toBe(404);
+    expect(await status("not-a-real-token-at-all-0000")).toBe(404);
+  });
+
+  it("is managed by owners and admins with a real sign-in; everyone in the household sees what guests can", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const link = await make(ann, { name: "Garage", locationId: g.garage });
+    const key = await json<{ key: string }>(send(ann, "POST", "/api/v1/api-keys", { name: "script" }));
+    expect((await ann.as("/api/v1/guest-links", { headers: { Cookie: "", Authorization: `Bearer ${key.key}` } })).status).toBe(403);
+    const bob = await g.user("bob");
+    const bobId = (await g.db.query.user.findFirst({ where: (u, { eq }) => eq(u.name, "bob") }))!.id;
+    await g.db.insert(member).values({ id: crypto.randomUUID(), organizationId: ann.householdId, userId: bobId, role: "member", createdAt: new Date() });
+    const inAnns = (url: string) => bob.as(url, { headers: { "X-Household-Id": ann.householdId } });
+    expect((await inAnns("/api/v1/guest-links")).status).toBe(403);
+    const seen = await inAnns(`/api/v1/locations/${g.garage}/guest-access`);
+    expect(await seen.json()).toEqual({ links: [{ id: link.id, name: "Garage" }], hidden: false, hiddenIn: null });
+    await g.db.update(member).set({ role: "viewer" }).where(eq(member.userId, bobId));
+    expect((await inAnns(`/api/v1/locations/${g.garage}/guest-access`)).status).toBe(200);
+  });
+});

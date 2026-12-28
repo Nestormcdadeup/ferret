@@ -60,6 +60,7 @@ import { stock } from "./routes/stock";
 import { pairing } from "./routes/pairing";
 import { trash } from "./routes/trash";
 import { imports } from "./routes/imports";
+import { guest, guestLinks } from "./routes/guest-links";
 import { shared, shareShortLinks, shares } from "./routes/shares";
 import { webhooks } from "./routes/webhooks";
 import { paperless } from "./routes/paperless";
@@ -441,6 +442,7 @@ export function createApp(deps: Deps, config: Config, opts: AppOptions = {}) {
   app.route("/api/v1/trash", trash);
   app.route("/api/v1/import", imports);
   app.route("/api/v1/shares", shares);
+  app.route("/api/v1/guest-links", guestLinks);
   app.route("/api/v1/webhooks", webhooks);
   app.route("/api/v1/paperless", paperless);
   app.route("/api/v1/reading-servers", readingServers);
@@ -449,6 +451,7 @@ export function createApp(deps: Deps, config: Config, opts: AppOptions = {}) {
   app.route("/api/v1/room-scans", roomScans);
   app.route("/api/v1/inbox", inbox);
   app.route("/api/v1/shared", shared);
+  app.route("/api/v1/guest", guest);
   app.route("/s", shareShortLinks);
   app.route("/api/v1/borrowed", borrowed);
   app.route("/b", borrowerShortLinks);
@@ -498,9 +501,9 @@ export function createApp(deps: Deps, config: Config, opts: AppOptions = {}) {
   return { app, auth, files };
 }
 
-/** A log line with the secrets in links hidden: calendar feeds, share and borrower links, emailed tokens. */
+/** A log line with the secrets in links hidden: calendar feeds, share, guest and borrower links, emailed tokens. */
 export const redactTokens = (line: string) =>
   line
     .replace(/\/calendar\/[\w-]+\.ics/g, "/calendar/…ics")
-    .replace(/\/(s|b|api\/v1\/shared|api\/v1\/borrowed)\/[\w-]{16,}/g, "/$1/…")
+    .replace(/\/(s|b|api\/v1\/shared|api\/v1\/guest|api\/v1\/borrowed)\/[\w-]{16,}/g, "/$1/…")
     .replace(/([?&](?:token|confirm)=)[^&\s]+/g, "$1…");

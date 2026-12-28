@@ -36,6 +36,7 @@ import { useCanEdit } from "./lib/auth";
 import { categoryHref, itemHref, placeHref, tagHref, addedHref, roomScanHref } from "./lib/route";
 import { ORIGIN_HOW } from "./lib/origin";
 import { BoxContents, LabelBadge } from "./Boxes";
+import { GuestLine } from "./GuestLinks";
 import { flattenCategories, ItemTagsDialog, useCategories } from "./Catalog";
 import { mergeFields, useTemplates } from "./Templates";
 import { CollectionBadge, CollectionBanner } from "./Collections";
@@ -414,6 +415,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
               <Trans>Where is it kept? Add a place</Trans>
             </button>
           ) : null}
+          <GuestLine householdId={householdId} target={{ itemId }} name={item.data.name} holds={item.data.isContainer && !item.data.disposition && !item.data.wanted} changed={String(item.data.updatedAt)} />
           <p className="text-base-content/70 text-sm">{details.join(" · ") || t`No details yet`}</p>
           {item.data.description && <p className="text-base-content/80 mt-1">{item.data.description}</p>}
           {item.data.serialNumber && (

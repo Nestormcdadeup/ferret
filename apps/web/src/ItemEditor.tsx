@@ -208,6 +208,7 @@ export function ItemEditor({
       ...(box ? { containerItemId: box.id } : { containerItemId: null, locationId: text("locationId") }),
       isContainer: isBox,
       favorite: f.get("favorite") === "on",
+      hiddenFromGuests: f.get("hiddenFromGuests") === "on",
       categoryId,
       templateId,
       ...inCollection,
@@ -417,6 +418,17 @@ export function ItemEditor({
           <label className="flex min-h-11 items-center gap-3">
             <input type="checkbox" name="favorite" className="switch switch-primary" defaultChecked={!copy && item.favorite} />
             <Trans><span className="label-text text-base">Favourite</span></Trans>
+          </label>
+          <label className="flex min-h-11 items-start gap-3">
+            <input type="checkbox" name="hiddenFromGuests" className="switch switch-primary mt-0.5" defaultChecked={item.hiddenFromGuests} />
+            <span>
+              <span className="label-text block text-base">
+                <Trans>Hide from guests</Trans>
+              </span>
+              <span className="text-sm text-base-content/70">
+                <Trans>Guest links leave it out, and what's inside it if it's a box.</Trans>
+              </span>
+            </span>
           </label>
           <label className="flex min-h-11 items-start gap-3">
             <input type="checkbox" className="switch switch-primary mt-0.5" checked={isBox} onChange={(e) => setIsBox(e.target.checked)} />

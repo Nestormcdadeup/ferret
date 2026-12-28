@@ -173,6 +173,8 @@ export const item = sqliteTable(
     notes: text("notes"),
     favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
     heir: text("heir"),
+    /** Left out of what guest links show (lib/guest-links.ts), with everything inside it when it's a box. */
+    hiddenFromGuests: integer("hidden_from_guests", { mode: "boolean" }).notNull().default(false),
     categoryId: text("category_id").references(() => category.id, { onDelete: "set null" }),
     /** The barcode whose product suggestions someone dismissed (they come back if the barcode changes). */
     productDismissedFor: text("product_dismissed_for"),
@@ -1404,6 +1406,32 @@ export const shareLink = sqliteTable(
     createdAt: timestamps.createdAt,
   },
   (t) => [uniqueIndex("share_link_token_idx").on(t.tokenHash), index("share_link_household_idx").on(t.householdId)],
+);
+
+/**
+ * Guest links (lib/guest-links.ts): a printed QR code that shows what's in one place, one box, or everywhere — no
+ * account. The token is found by its SHA-256 and sealed to show the code again, like a share link's.
+ */
+export const guestLink = sqliteTable(
+  "guest_link",
+  {
+    id: id(),
+    householdId: householdId(),
+    /** Guests see it at the top of the page. */
+    name: text("name").notNull(),
+    /** One of the three. */
+    everything: integer("everything", { mode: "boolean" }).notNull().default(false),
+    locationId: text("location_id").references(() => location.id, { onDelete: "cascade" }),
+    itemId: text("item_id").references(() => item.id, { onDelete: "cascade" }),
+    on: integer("on", { mode: "boolean" }).notNull().default(true),
+    tokenHash: text("token_hash").notNull(),
+    tokenSealed: text("token_sealed").notNull(),
+    views: integer("views").notNull().default(0),
+    lastViewedAt: integer("last_viewed_at", { mode: "timestamp_ms" }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [uniqueIndex("guest_link_token_idx").on(t.tokenHash), index("guest_link_household_idx").on(t.householdId)],
 );
 
 /** Each time a share link was opened: when, and from where. */

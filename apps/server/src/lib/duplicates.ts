@@ -301,6 +301,10 @@ export async function mergeItems(v: Caller, intoId: string, input: MergeInput) {
   if (!into.haDeviceId && from.haDeviceId) {
     writes.push(v.db.update(item).set({ haDeviceId: from.haDeviceId, haSnapshot: from.haSnapshot }).where(and(eq(item.id, into.id), eq(item.householdId, v.householdId))));
   }
+  // Hidden from guests stays hidden, whichever of the two said so.
+  if (from.hiddenFromGuests && !into.hiddenFromGuests) {
+    writes.push(v.db.update(item).set({ hiddenFromGuests: true }).where(and(eq(item.id, into.id), eq(item.householdId, v.householdId))));
+  }
   writes.push(v.db.update(item).set({ deletedAt: new Date(), mergedIntoId: into.id }).where(and(eq(item.id, from.id), eq(item.householdId, v.householdId))));
   writes.push(v.db.insert(activity).values(activityRow(v, "item.merge", from.id, `Merged into ${name}`, from.id)));
   await batch(v.db, writes);

@@ -1,0 +1,435 @@
+/**
+ * Guest links (server: lib/guest-links.ts): a QR code to print that shows a guest what's in a place, a box, or
+ * everywhere. What opens: Guest.tsx.
+ * - GuestLine, on a thing's, box's or place's page: whether guests can see it and through which links, Hide from guests,
+ *   and (owners and admins, on a place or box) making a link.
+ * - GuestLinksCard (Settings → Household): all of them.
+ * - GuestLinkDialog: one link — its code, copy, print, on/off, a new code, remove. GuestCode (#/guest-code/:id) prints it.
+ * The code holds the address Ferret is open at right now: that's the one that works from here.
+ */
+import type { GuestLinkInput, GuestLinkSummary } from "@ferret/shared";
+import { ph, plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+import { PlacePicker } from "./Combobox";
+import { HelpLink } from "./HelpLink";
+import { QrCode } from "./Labels";
+import { api } from "./lib/api";
+import { useCanEdit } from "./lib/auth";
+import { guestCodeHref, itemHref } from "./lib/route";
+import { copyText } from "./lib/secure-context";
+import { DialogActions, Modal } from "./Modal";
+import { TopBar } from "./Nav";
+import { NotInPlan, usePlanFeature } from "./PlanUsage";
+import { useCanShare } from "./Shares";
+
+const HELP = "guide/guest-links.html";
+export const guestUrl = (token: string) => `${window.location.origin}/#/g/${token}`;
+
+type Target = { itemId: string } | { locationId: string };
+
+function useGuestLinks(householdId: string) {
+  return useQuery({ queryKey: ["guest-links", householdId], queryFn: api.guestLinks, enabled: useCanShare(householdId) });
+}
+
+function useRefresh(householdId: string) {
+  const qc = useQueryClient();
+  return () => Promise.all([["guest-links", householdId], ["guest-access", householdId]].map((queryKey) => qc.invalidateQueries({ queryKey })));
+}
+
+/**
+ * On a thing's or place's page. `changed` is anything that changes with where it is (its last change), so the answer is
+ * asked for again when it moves. `holds`: a place or a box, which can have a link of its own.
+ */
+export function GuestLine({ householdId, target, name, holds, changed }: { householdId: string; target: Target; name: string; holds: boolean; changed?: string }) {
+  const canManage = useCanShare(householdId);
+  const canEdit = useCanEdit(householdId);
+  const qc = useQueryClient();
+  const id = "itemId" in target ? target.itemId : target.locationId;
+  const access = useQuery({ queryKey: ["guest-access", householdId, id, changed], queryFn: () => api.guestAccess(target), placeholderData: (was) => was });
+  const [open, setOpen] = useState<{ id: string } | "new" | null>(null);
+  const hide = useMutation({
+    mutationFn: (hiddenFromGuests: boolean) => api.updateItem(id, { hiddenFromGuests }),
+    onSuccess: () => Promise.all([["item", householdId], ["guest-access", householdId]].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+  });
+  const a = access.data;
+  if (!a) return null;
+  const canMake = canManage && holds;
+  const seen = a.links.length > 0 && !a.hidden && !a.hiddenIn;
+  if (!seen && !a.hidden && !(a.hiddenIn && a.links.length) && !canMake) return null;
+  const isItem = "itemId" in target;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      {a.hidden ? (
+        <span className="flex items-center gap-1 text-base-content/80">
+          <span className="icon-[tabler--eye-off] size-4 shrink-0" />
+          <Trans>Hidden from guests</Trans>
+        </span>
+      ) : a.hiddenIn && a.links.length ? (
+        <span className="flex items-center gap-1 text-base-content/80">
+          <span className="icon-[tabler--eye-off] size-4 shrink-0" />
+          <span>
+            <Trans>
+              Hidden from guests: it's in <a className="link tap" href={itemHref(a.hiddenIn.id)}>{ph({ box: a.hiddenIn.name })}</a>
+            </Trans>
+          </span>
+        </span>
+      ) : seen ? (
+        <span className="flex min-w-0 items-start gap-1 text-base-content/80">
+          <span className="icon-[tabler--eye] mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 break-words">
+            {isItem && !holds ? t`Guests can see this:` : t`Guests can see what's here:`}{" "}
+            {a.links.map((l, i) => (
+              <span key={l.id}>
+                {i > 0 && ", "}
+                {canManage ? (
+                  <button type="button" className="link tap" onClick={() => setOpen({ id: l.id })}>
+                    {l.name}
+                  </button>
+                ) : (
+                  l.name
+                )}
+              </span>
+            ))}
+          </span>
+        </span>
+      ) : null}
+      {isItem && canEdit && (a.hidden || seen) && (
+        <button type="button" className="link link-primary tap" disabled={hide.isPending} onClick={() => hide.mutate(!a.hidden)}>
+          {a.hidden ? t`Show to guests` : t`Hide from guests`}
+        </button>
+      )}
+      {canMake && !a.hidden && !a.hiddenIn && (
+        <button type="button" className="link link-primary tap flex items-center gap-1" onClick={() => setOpen("new")}>
+          <span className="icon-[tabler--qrcode] size-4 shrink-0" />
+          <Trans>New guest link…</Trans>
+        </button>
+      )}
+      {hide.isError && <span className="text-error">{hide.error.message}</span>}
+      {open && <GuestLinkDialog householdId={householdId} linkId={open === "new" ? null : open.id} target={target} name={name} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+/** Settings → Household: every guest link. */
+export function GuestLinksCard({ householdId }: { householdId: string }) {
+  const canManage = useCanShare(householdId);
+  const links = useGuestLinks(householdId);
+  const feature = usePlanFeature(householdId, "shareLinks");
+  const [open, setOpen] = useState<string | "new" | null>(null);
+  if (!canManage) return null;
+  const rows = links.data?.data ?? [];
+  return (
+    <section className="card" aria-labelledby="guest-links">
+      <div className="card-body gap-3">
+        <h2 id="guest-links" className="card-title flex items-center gap-2">
+          <span className="icon-[tabler--qrcode] size-5 text-primary" />
+          <Trans>Guest links</Trans>
+          <HelpLink page={HELP} label={t`Guest links`} />
+        </h2>
+        <p className="text-sm text-base-content/70">
+          <Trans>A QR code for a cabinet, a box or a room: a guest scans it and sees what's in there, without an account. They see names, photos and where things are, nothing else.</Trans>
+        </p>
+        {!feature.on && <NotInPlan feature="shareLinks" planName={feature.planName} />}
+        {links.isError && <div className="alert alert-soft alert-error">{links.error.message}</div>}
+        {rows.length > 0 && (
+          <ul className="divide-y divide-base-content/10">
+            {rows.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="flex flex-wrap items-center gap-2 font-medium">
+                    <span className="min-w-0 break-words">{l.name}</span>
+                    {!l.on && (
+                      <span className="badge badge-soft badge-sm">
+                        <Trans>Off</Trans>
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-sm text-base-content/70">
+                    {areaText(l)} · {l.views ? plural(l.views, { one: "opened # time", other: "opened # times" }) : t`not opened yet`}
+                  </p>
+                </div>
+                <button type="button" className="btn btn-soft btn-sm" onClick={() => setOpen(l.id)} aria-label={t`Show or change ${ph({ name: l.name })}`}>
+                  <Trans>Show or change…</Trans>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {feature.on && (
+          <button type="button" className="btn btn-soft btn-primary btn-wrap self-start" onClick={() => setOpen("new")}>
+            <span className="icon-[tabler--plus] size-5" />
+            <Trans>New guest link…</Trans>
+          </button>
+        )}
+      </div>
+      {open && <GuestLinkDialog householdId={householdId} linkId={open === "new" ? null : open} onClose={() => setOpen(null)} />}
+    </section>
+  );
+}
+
+const areaText = (l: GuestLinkSummary) =>
+  !l.area ? t`Its place or box was removed, so it shows nothing` : l.area.kind === "everything" ? t`Everything` : l.area.kind === "box" ? t`In the box ${ph({ name: l.area.name })}` : t`In ${ph({ name: l.area.name })}`;
+
+function GuestLinkDialog({ householdId, linkId, target, name = "", onClose }: { householdId: string; linkId: string | null; target?: Target; name?: string; onClose: () => void }) {
+  const [made, setMade] = useState<string | null>(linkId);
+  const links = useGuestLinks(householdId);
+  const link = made ? links.data?.data.find((l) => l.id === made) : undefined;
+  return (
+    <Modal id="guest-link" title={made ? (link?.name ?? t`Guest link`) : t`New guest link`} onClose={onClose}>
+      {!made ? (
+        <NewGuestLink householdId={householdId} target={target} name={name} onMade={(l) => setMade(l.id)} onClose={onClose} />
+      ) : link ? (
+        <OneGuestLink householdId={householdId} link={link} onClose={onClose} />
+      ) : links.isError ? (
+        <div className="alert alert-soft alert-error">{links.error.message}</div>
+      ) : (
+        <span className="loading loading-spinner mx-auto my-8 text-primary" />
+      )}
+    </Modal>
+  );
+}
+
+function NewGuestLink({ householdId, target, name, onMade, onClose }: { householdId: string; target?: Target; name: string; onMade: (l: GuestLinkSummary) => void; onClose: () => void }) {
+  const feature = usePlanFeature(householdId, "shareLinks");
+  const refresh = useRefresh(householdId);
+  const [everything, setEverything] = useState(false);
+  const [place, setPlace] = useState<string | null>(null);
+  const create = useMutation({
+    mutationFn: (input: GuestLinkInput) => api.createGuestLink(input),
+    onSuccess: async (l) => {
+      await refresh();
+      onMade(l);
+    },
+  });
+  if (!feature.on) return <NotInPlan feature="shareLinks" planName={feature.planName} />;
+  const area = target ?? (everything ? { everything: true } : place ? { locationId: place } : null);
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const typed = String(new FormData(e.currentTarget).get("name") ?? "").trim();
+    if (area && typed) create.mutate({ name: typed, ...area });
+  }
+  return (
+    <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+      <p className="text-base-content/80">
+        <Trans>Makes a QR code to print. Anyone who scans it sees what's in there: names, photos and where things are. Not values, notes, serial numbers or files, and they can't change anything.</Trans>
+      </p>
+      {!target && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="label-text">
+            <Trans>What it shows</Trans>
+          </legend>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3">
+            <input type="radio" name="area" className="radio radio-primary" checked={!everything} onChange={() => setEverything(false)} />
+            <Trans>One place, and everything inside it</Trans>
+          </label>
+          {!everything && <PlacePicker householdId={householdId} id="guest-place" name="locationId" label={t`Place`} noneLabel={t`Pick a place`} value={place} onChange={setPlace} />}
+          <label className="flex min-h-11 cursor-pointer items-center gap-3">
+            <input type="radio" name="area" className="radio radio-primary" checked={everything} onChange={() => setEverything(true)} />
+            <Trans>Everything in this household</Trans>
+          </label>
+          <p className="text-sm text-base-content/70">
+            <Trans>For a box, open its page and make the link there.</Trans>
+          </p>
+        </fieldset>
+      )}
+      <div>
+        <label className="label-text" htmlFor="guest-name">
+          <Trans>Name (guests see it)</Trans>
+        </label>
+        <input id="guest-name" name="name" className="input" defaultValue={name.slice(0, 80)} maxLength={80} required placeholder={t`e.g. Garage cabinet`} />
+      </div>
+      {create.isError && <div className="alert alert-soft alert-error">{create.error.message}</div>}
+      <DialogActions>
+        <button type="button" className="btn btn-secondary btn-soft" onClick={onClose}>
+          <Trans>Cancel</Trans>
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={create.isPending || !area}>
+          {create.isPending && <span className="loading loading-spinner loading-sm" />}
+          <Trans>Make the link</Trans>
+        </button>
+      </DialogActions>
+    </form>
+  );
+}
+
+function OneGuestLink({ householdId, link, onClose }: { householdId: string; link: GuestLinkSummary; onClose: () => void }) {
+  const refresh = useRefresh(householdId);
+  const [copied, setCopied] = useState(false);
+  const [asking, setAsking] = useState<"replace" | "remove" | null>(null);
+  const [name, setName] = useState(link.name);
+  const change = useMutation({ mutationFn: (patch: { name?: string; on?: boolean }) => api.updateGuestLink(link.id, patch), onSuccess: refresh });
+  const replace = useMutation({
+    mutationFn: () => api.replaceGuestLink(link.id),
+    onSuccess: async () => {
+      await refresh();
+      setAsking(null);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => api.deleteGuestLink(link.id),
+    onSuccess: async () => {
+      onClose();
+      await refresh();
+    },
+  });
+  const url = guestUrl(link.token);
+  const error = change.error ?? replace.error ?? remove.error;
+  const busy = change.isPending || replace.isPending || remove.isPending;
+  const host = window.location.host;
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <QrCode value={url} className={`size-52 rounded-box border border-base-content/10 p-2 ${link.on ? "" : "opacity-30"}`} />
+        <p className="text-sm text-base-content/70">{areaText(link)}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <a href={guestCodeHref(link.id)} className="btn btn-primary" onClick={onClose}>
+            <span className="icon-[tabler--printer] size-5" />
+            <Trans>Print…</Trans>
+          </a>
+          <button
+            type="button"
+            className="btn btn-soft"
+            onClick={() =>
+              void copyText(url).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              })
+            }
+          >
+            <span className={`${copied ? "icon-[tabler--check]" : "icon-[tabler--copy]"} size-5`} />
+            {copied ? t`Copied` : t`Copy link`}
+          </button>
+          <a href={url} target="_blank" rel="noreferrer" className="btn btn-soft">
+            <span className="icon-[tabler--eye] size-5" />
+            <Trans>See what guests see</Trans>
+          </a>
+        </div>
+        <p className="max-w-md text-sm text-base-content/70">
+          <Trans>The code opens {ph({ address: host })}, the address you're using now. A guest's phone has to be able to reach it, so on a home network they need to be on your Wi-Fi.</Trans>
+        </p>
+      </div>
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" className="switch switch-primary mt-0.5" checked={link.on} disabled={busy} onChange={(e) => change.mutate({ on: e.target.checked })} />
+        <span>
+          <span className="block font-medium">
+            <Trans>On</Trans>
+          </span>
+          <span className="block text-sm text-base-content/70">
+            <Trans>Off, the code stops working until you turn it on again. No need to print a new one.</Trans>
+          </span>
+        </span>
+      </label>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) change.mutate({ name: name.trim() });
+        }}
+      >
+        <label className="label-text" htmlFor="guest-rename">
+          <Trans>Name (guests see it)</Trans>
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <input id="guest-rename" className="input min-w-0 flex-1 basis-48" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          {name.trim() && name.trim() !== link.name && (
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              <Trans>Save</Trans>
+            </button>
+          )}
+        </div>
+      </form>
+      {error && <div className="alert alert-soft alert-error">{error.message}</div>}
+      <div className="flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
+        {asking ? (
+          <>
+            <span className="text-sm text-base-content/80">
+              {asking === "replace" ? t`Every printed copy of this code stops working, and you print a new one.` : t`Every printed copy of this code stops working for good.`}
+            </span>
+            <button type="button" className="btn btn-error btn-sm" disabled={busy} onClick={() => (asking === "replace" ? replace.mutate() : remove.mutate())}>
+              {asking === "replace" ? t`Make a new code` : t`Remove`}
+            </button>
+            <button type="button" className="btn btn-text btn-sm" onClick={() => setAsking(null)}>
+              <Trans>Keep it</Trans>
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn-text btn-sm" onClick={() => setAsking("replace")}>
+              <Trans>New code…</Trans>
+            </button>
+            <button type="button" className="btn btn-text btn-error btn-sm" onClick={() => setAsking("remove")}>
+              <Trans>Remove…</Trans>
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** How wide the printed card is, in inches. */
+const SIZES = { small: 2, medium: 3, large: 5 } as const;
+type Size = keyof typeof SIZES;
+
+/** #/guest-code/:id — one guest link's code on a card to print, cut out and stick up. */
+export function GuestCode({ householdId, id }: { householdId: string; id: string }) {
+  const links = useGuestLinks(householdId);
+  const canManage = useCanShare(householdId);
+  const [size, setSize] = useState<Size>("medium");
+  const link = links.data?.data.find((l) => l.id === id);
+  const w = SIZES[size];
+  return (
+    <div className="min-h-dvh bg-base-200 print:bg-white">
+      <TopBar title={<Trans>Print a guest code</Trans>} back="#/settings" help={<HelpLink page={HELP} label={t`Guest links`} />} />
+      <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4 print:max-w-none print:p-0">
+        {!canManage && (
+          <div className="alert alert-soft alert-info print:hidden">
+            <Trans>Only the household's owner and admins can manage guest links.</Trans>
+          </div>
+        )}
+        {links.isError && <div className="alert alert-soft alert-error print:hidden">{links.error.message}</div>}
+        {links.data && !link && (
+          <div className="alert alert-soft alert-warning print:hidden">
+            <Trans>That guest link was removed.</Trans>
+          </div>
+        )}
+        {link && (
+          <>
+            <section className="card print:hidden">
+              <div className="card-body flex-row flex-wrap items-end gap-3 p-4 sm:p-6">
+                <div className="min-w-0 flex-1 basis-40">
+                  <label className="label-text" htmlFor="guest-size">
+                    <Trans>Size</Trans>
+                  </label>
+                  <select id="guest-size" className="select" value={size} onChange={(e) => setSize(e.target.value as Size)}>
+                    <option value="small">{t`Small — 2 in (5 cm) wide`}</option>
+                    <option value="medium">{t`Medium — 3 in (7.5 cm) wide`}</option>
+                    <option value="large">{t`Large — 5 in (12.5 cm) wide`}</option>
+                  </select>
+                </div>
+                <button type="button" className="btn btn-primary btn-wrap" onClick={() => window.print()}>
+                  <span className="icon-[tabler--printer] size-5" />
+                  <Trans>Print or save as PDF</Trans>
+                </button>
+              </div>
+            </section>
+            {/* Paper: always black on white, in inches. */}
+            <div className="max-w-full self-center rounded-box border border-dashed border-black/40 bg-white text-center text-black print:self-start" style={{ width: `${w}in`, padding: `${w * 0.06}in` }}>
+              <p className="font-bold break-words" style={{ fontSize: `${w * 0.085}in`, lineHeight: 1.2 }}>
+                {link.name}
+              </p>
+              {/* White all round the code: scanners need it. */}
+              <div style={{ padding: `${w * 0.05}in` }}>
+                <QrCode value={guestUrl(link.token)} className="w-full" />
+              </div>
+              <p style={{ fontSize: `${w * 0.055}in`, lineHeight: 1.3 }}>
+                <Trans>Guests: scan to see what's here</Trans>
+              </p>
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

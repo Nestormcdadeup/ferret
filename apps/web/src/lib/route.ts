@@ -7,7 +7,7 @@ import type { MissingDetail } from "@ferret/shared/utils";
  * #/items (everything), #/missing/:detail (items missing a photo, value…), #/added/:origin (added by Claude…), #/items/:id,
  * #/category/:id, #/tag/:name (a tag is a collection), #/categories (edit them, and tags),
  * #/places (edit the tree), #/import[/csv|/home-assistant] (bring things in), #/loans (lent and borrowed),
- * #/s/:token (a share link) and #/b/:token (a borrower's reminder link) — both signed out too, #/maintenance, #/deleted (recently deleted), #/settings[/notifications|/security|/api] (household, reminders, sign-in, API keys),
+ * #/g/:token (a guest link: what a printed code opens), #/s/:token (a share link) and #/b/:token (a borrower's reminder link) — both signed out too, #/maintenance, #/deleted (recently deleted), #/settings[/notifications|/security|/api] (household, reminders, sign-in, API keys),
  * #/review[/:locationId] (room reviews), #/misplaced (things nobody can find),
  * #/providers[/:id] (service providers), #/l/:code (a scanned QR label), #/labels[?codes=A,B] (print labels), #/share (shared to Ferret from another app), #/report (insurance report),
  * #/invite/:id (an invitation link — works signed out too), #/unlock/:token (a "sign in again" link) and
@@ -42,6 +42,8 @@ export type Route =
   | { name: "collection"; id: string }
   | { name: "import"; source: "csv" | "homeassistant" | "ferret" | null }
   | { name: "shared"; token: string }
+  | { name: "guest"; token: string }
+  | { name: "guest-code"; id: string }
   | { name: "connect" }
   | { name: "borrower"; token: string }
   | { name: "loans" }
@@ -180,6 +182,8 @@ export const PAPERLESS_HREF = "#/paperless";
 /** Things that may be the same thing twice, to merge (Duplicates.tsx). */
 export const DUPLICATES_HREF = "#/duplicates";
 /** Names to give capitals, old and new side by side (TidyNames.tsx). */
+/** One guest link's code, to print (GuestLinks.tsx). */
+export const guestCodeHref = (id: string) => `#/guest-code/${id}`;
 export const TIDY_NAMES_HREF = "#/tidy-names";
 /** Everything, most valuable first (the dashboard's Worth). */
 export const BY_VALUE_HREF = "#/items?sort=value";

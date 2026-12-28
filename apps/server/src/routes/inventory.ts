@@ -51,6 +51,7 @@ import { z } from "zod";
 import { attachment, item, user, warranty } from "../db/schema";
 import { dismissSuggestedPart, itemParts } from "../lib/parts";
 import { countEvent } from "../lib/analytics";
+import { guestAccess } from "../lib/guest-links";
 import { type AppEnv, body, callerOf, householdAccess, requireHousehold, requireSession, requireOwnWriter, requireUser, requireWriter } from "../lib/context";
 import { languageOf, setLanguage } from "../lib/language";
 import * as svc from "../lib/inventory";
@@ -242,6 +243,10 @@ inventory.post("/ask", requireUser, requireHousehold, async (c) => {
   const { question } = await body(c.req.raw, askInput);
   return c.json(await svc.ask(callerOf(c), question));
 });
+
+/** Whether guests can see it, and through which guest links (lib/guest-links.ts). */
+inventory.get("/items/:id/guest-access", async (c) => c.json(await guestAccess(callerOf(c), { itemId: c.req.param("id") })));
+inventory.get("/locations/:id/guest-access", async (c) => c.json(await guestAccess(callerOf(c), { locationId: c.req.param("id") })));
 
 /** Everything that happened to it, newest first: ?limit= (≤100, 30) &offset=. */
 /** Maintenance by use: an item's readings (odometer, hour meter), and logging one. */

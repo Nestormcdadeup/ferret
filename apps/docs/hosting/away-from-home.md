@@ -50,7 +50,7 @@ catches up whenever the phone is home or on the VPN.
 [Share links](../guide/sharing) and the link in a [lending reminder](../guide/lending) are opened by people outside your
 household — an insurer, a neighbour — who won't be on your network. To let them in without making all of Ferret
 public, expose only these paths (e.g. with a tunnel or a reverse-proxy rule): `/s/`, `/b/`,
-`/api/v1/shared/`, `/api/v1/borrowed/`, and the app itself (`/`, `/assets/`) that shows them. Everything else still
+`/api/v1/shared/`, `/api/v1/borrowed/`, `/api/v1/guest/`, and the app itself (`/`, `/assets/`) that shows them. Everything else still
 needs a sign-in. (With an access proxy in front, see [what to let through](./tunnels#let-through-what-can-t-sign-in-to-the-proxy).) Until then, they work for anyone on your network or VPN.
 
 ## Apps that sign in (claude.ai, ChatGPT)

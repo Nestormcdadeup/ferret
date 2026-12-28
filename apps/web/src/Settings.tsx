@@ -21,6 +21,7 @@ import { CopyField } from "./CopyField";
 import { SigningKeyCard } from "./SigningKey";
 import { DataExport } from "./DataExport";
 import { DeleteHousehold } from "./DeleteForGood";
+import { GuestLinksCard } from "./GuestLinks";
 import { ShareLinks } from "./Shares";
 import { Webhooks } from "./Webhooks";
 import { PaperlessCard } from "./Paperless";
@@ -115,6 +116,7 @@ export function Settings(props: { section: SettingsSection; householdName: strin
             <DataExport householdName={householdName} householdId={householdId} />
             <SigningKeyCard householdId={householdId} />
             <DeleteHousehold householdName={householdName} />
+            <GuestLinksCard householdId={householdId} />
             <ShareLinks householdId={householdId} />
           </>
         )}

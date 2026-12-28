@@ -342,6 +342,7 @@ export async function householdData(v: Caller, root: string, householdName: stri
       /** Dated notes: on its life's timeline at that day. */
       datedNotes: datedNotes.filter((n) => n.itemId === i.id).map((n) => ({ on: n.on, text: n.text })),
       favorite: i.favorite,
+      hiddenFromGuests: i.hiddenFromGuests,
       heir: i.heir,
       /** Null while you still have it. */
       gone: i.disposition ? { what: i.disposition, on: i.disposedOn, amountCents: i.disposalCents, to: i.disposedTo, note: i.disposalNote } : null,

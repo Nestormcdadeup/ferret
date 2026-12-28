@@ -24,7 +24,7 @@ type Target = Pick<ShareInput, "kind" | "propertyId" | "tag" | "categoryId">;
 const longDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
 /** Owners and admins share; everyone else doesn't see the button. */
-function useCanShare(householdId: string) {
+export function useCanShare(householdId: string) {
   const role = useRole(householdId);
   // Share links need a real sign-in: inside the phone app (its own sign-in) there's no button.
   return !inFerretApp && (role === "owner" || role === "admin");

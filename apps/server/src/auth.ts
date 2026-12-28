@@ -426,7 +426,7 @@ export async function mayStillInvite(db: Db, invitation: { organizationId: strin
   return wanted !== undefined && RANK[inviter.role]! >= wanted;
 }
 
-/** Someone removed from a household, or no longer an owner or admin there: their pending invitations and share links end. */
+/** Someone removed from a household, or no longer an owner or admin there: their pending invitations and share links end, their guest links are off. */
 export async function withdrawFrom(db: Db, householdId: string, userId: string) {
   await db
     .update(schema.invitation)
@@ -436,6 +436,11 @@ export async function withdrawFrom(db: Db, householdId: string, userId: string) 
     .update(schema.shareLink)
     .set({ revokedAt: new Date() })
     .where(and(eq(schema.shareLink.householdId, householdId), eq(schema.shareLink.createdBy, userId), isNull(schema.shareLink.revokedAt)));
+  // Guest links are printed: off rather than gone, so an owner can turn one on again without a new code.
+  await db
+    .update(schema.guestLink)
+    .set({ on: false })
+    .where(and(eq(schema.guestLink.householdId, householdId), eq(schema.guestLink.createdBy, userId)));
   // Their reading there is theirs alone: it goes with them (lib/reading.ts).
   await forgetReading(db, householdId, userId);
 }

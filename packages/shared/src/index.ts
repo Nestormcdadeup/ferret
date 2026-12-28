@@ -272,6 +272,7 @@ const itemFields = z.object({
   notes: optionalText(10000).describe("Anything else worth keeping: where the spare key is, quirks, settings"),
   favorite: z.boolean().describe("Starred, to find quickly in the app"),
   heir: optionalText(120).describe("Who should have it one day"),
+  hiddenFromGuests: z.boolean().describe("Left out of what guest links show (a safe in the garage); a hidden box hides what's in it too"),
   isContainer: z.boolean().describe("A box, bin or case that holds other items (they set containerItemId to it)"),
   locationId: z.string().min(1).optional().nullable().describe("Where it's kept: a location id from list_locations (null: nowhere in particular)"),
   containerItemId: z.string().min(1).optional().nullable().describe("The box it's in: an item id with isContainer; it's then wherever the box is"),
@@ -317,6 +318,7 @@ export const itemInput = itemFields.extend({
   origin: z.enum(appOrigins).optional().describe("Which of the app's ways added it; ignored for Claude and API keys (recorded by the server)"),
   quantity: itemFields.shape.quantity.default(1),
   favorite: itemFields.shape.favorite.default(false),
+  hiddenFromGuests: itemFields.shape.hiddenFromGuests.default(false),
   isContainer: itemFields.shape.isContainer.default(false),
   tags: itemFields.shape.tags.default([]),
   wanted: itemFields.shape.wanted.default(false),
@@ -2761,6 +2763,58 @@ export interface SharedView {
   rows: ExportRow[];
   /** Item id → its photos and documents (only with includeFiles). */
   files: Record<string, { id: string; kind: "photo" | "document"; filename: string; contentType: string }[]>;
+}
+
+// ── Guest links (a QR code on a cabinet: what's in it, no account) ──────────
+export const guestLinkInput = z
+  .object({
+    /** Shown to guests, at the top of the page: "Garage cabinet". */
+    name: z.string().trim().min(1).max(80),
+    /** One of these: a place (and everything inside it), a box (an item id), or everything. */
+    locationId: z.string().min(1).max(64).optional().nullable(),
+    itemId: z.string().min(1).max(64).optional().nullable(),
+    everything: z.boolean().optional(),
+  })
+  .refine((g) => [g.locationId, g.itemId, g.everything].filter(Boolean).length === 1, { message: "Which place or box — or everything?", path: ["locationId"] });
+export type GuestLinkInput = z.infer<typeof guestLinkInput>;
+export const guestLinkPatch = z.object({ name: z.string().trim().min(1).max(80), on: z.boolean() }).partial();
+export type GuestLinkPatch = z.infer<typeof guestLinkPatch>;
+
+export interface GuestLinkSummary {
+  id: string;
+  name: string;
+  /** What it shows; null when that place or box was removed (it then opens nothing). */
+  area: { kind: "everything" } | { kind: "place" | "box"; id: string; name: string } | null;
+  on: boolean;
+  /** Its page is `/#/g/<token>` on whichever address Ferret is opened at. */
+  token: string;
+  createdAt: string;
+  createdBy: string | null;
+  views: number;
+  lastViewedAt: string | null;
+}
+
+/** Whether guests can see a thing (or what's in a place or box), and through which links that are on. */
+export interface GuestAccess {
+  links: { id: string; name: string }[];
+  /** Marked "Hide from guests" itself… */
+  hidden: boolean;
+  /** …or inside a box that is. */
+  hiddenIn: { id: string; name: string } | null;
+}
+
+/** What a guest sees — all of it. Built field by field (lib/guest-links.ts): add to it only what any stranger may know. */
+export interface GuestView {
+  name: string;
+  things: {
+    id: string;
+    name: string;
+    /** From the link's area inwards: "Cabinet › Drawer 2 › Red box"; null when it has no place. */
+    where: string | null;
+    photoId: string | null;
+    /** Not in its place right now. */
+    away: boolean;
+  }[];
 }
 
 // ── Lending ─────────────────────────────────────────────────────────────────

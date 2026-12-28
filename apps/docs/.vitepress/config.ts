@@ -129,6 +129,7 @@ export default defineConfig({
             { text: "Insurance coverage", link: "/guide/coverage" },
             { text: "Coming up for replacement", link: "/guide/replacements" },
             { text: "Share links", link: "/guide/sharing" },
+            { text: "Guest links", link: "/guide/guest-links" },
             { text: "Download everything", link: "/guide/download-everything" },
           ],
         },
