@@ -205,7 +205,7 @@ export const itemDispositions = ["sold", "given", "donated", "discarded", "lost"
 export type ItemDisposition = (typeof itemDispositions)[number];
 
 /** Where a thing came from. The first five are the app's own ways to add one (it says which); the rest are set by the server. */
-export const itemOrigins = ["app", "photos", "walkthrough", "roomscan", "scan", "cards", "collector", "label", "receipt", "words", "shared", "spreadsheet", "homeassistant", "paperless", "ferret", "claude", "api"] as const;
+export const itemOrigins = ["app", "photos", "walkthrough", "roomscan", "scan", "cards", "collector", "label", "receipt", "words", "shared", "spreadsheet", "homeassistant", "paperless", "bambuddy", "ferret", "claude", "api"] as const;
 export type ItemOrigin = (typeof itemOrigins)[number];
 export const appOrigins = ["app", "photos", "walkthrough", "scan", "cards", "collector", "label", "receipt", "words", "shared"] as const;
 
@@ -1802,7 +1802,7 @@ export interface Label {
 // ── Needs attention (the bell) ──────────────────────────────────────────────
 /** Something to act on now; it disappears once it's dealt with (no read/unread state). */
 export interface AttentionItem {
-  kind: "maintenance" | "warranty" | "return" | "claim" | "review" | "roomscan" | "backup" | "shopping" | "loan" | "recall" | "coverage" | "service" | "ai" | "seen" | "paperless" | "support" | "library";
+  kind: "maintenance" | "warranty" | "return" | "claim" | "review" | "roomscan" | "backup" | "shopping" | "loan" | "recall" | "coverage" | "service" | "ai" | "seen" | "paperless" | "support" | "library" | "printers";
   /** urgent: overdue / today; soon: coming up or waiting. */
   severity: "urgent" | "soon";
   /** The thing it's about (task, warranty, claim or item id; a backup's run id). */
@@ -3972,6 +3972,90 @@ export const mergeInput = z.object({
   take: z.array(z.string().max(40)).max(40).default([]).describe("Fields to take from the merged-away item where both have a value"),
 });
 export type MergeInput = z.infer<typeof mergeInput>;
+
+// ── Bambuddy: a household's 3D printers and the filament in them ───────────
+/** Connecting a household's Bambuddy (Settings → Household, owners/admins with a real sign-in). */
+export const bambuddyInput = z.object({
+  url: z.url({ protocol: /^https?$/, error: "Use Bambuddy's address, starting with http:// or https://" }).max(500),
+  /** Where people open it, when that's another address than the one Ferret's server uses. */
+  webUrl: z.url({ protocol: /^https?$/, error: "Use an address starting with http:// or https://" }).max(500).nullish(),
+  /** Bambuddy → Settings → API keys; "Read status" is all it needs. Left out on a change: the one kept stays. */
+  key: z.string().trim().min(8).max(300).optional(),
+});
+export type BambuddyInput = z.infer<typeof bambuddyInput>;
+
+export interface BambuddyConnection {
+  url: string;
+  host: string;
+  webUrl: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+}
+
+export const printerStates = ["printing", "preparing", "paused", "finished", "failed", "idle", "offline", "unknown"] as const;
+export type PrinterState = (typeof printerStates)[number];
+
+/** What a printer is doing now, asked of Bambuddy when it's looked at. */
+export interface PrinterStatus {
+  state: PrinterState;
+  /** What it's printing, or printed last. */
+  job: string | null;
+  /** 0–100, while it prints. */
+  progress: number | null;
+  minutesLeft: number | null;
+  layer: number | null;
+  layers: number | null;
+  /** A finished print is still on the plate. */
+  plateToClear: boolean;
+  /** What stopped or paused it, in Bambuddy's words (English), or the fault's code. */
+  problems: string[];
+}
+
+type NamedThing = { id: string; name: string };
+
+export interface BambuddyPrinter {
+  id: string;
+  name: string;
+  model: string | null;
+  /** The thing in Ferret it is. */
+  item: NamedThing | null;
+  /** Things it may be, when it isn't linked. */
+  suggestions: NamedThing[];
+  /** null: Bambuddy couldn't say just now. */
+  status: PrinterStatus | null;
+  /** Its page in Bambuddy, and its live camera there. */
+  url: string;
+  cameraUrl: string;
+}
+
+export interface FilamentSpool {
+  id: string;
+  brand: string | null;
+  /** "PLA Basic" */
+  material: string;
+  color: string | null;
+  /** "#00ae42" */
+  colorHex: string | null;
+  gramsLeft: number;
+  gramsFull: number;
+  /** The printer it's in now. */
+  printer: string | null;
+  item: NamedThing | null;
+  /** Things it may be, the likeliest first; `sure` when the filament and its colour are the same. */
+  suggestions: (NamedThing & { sure: boolean; pack: boolean })[];
+  dismissed: boolean;
+}
+
+/** On a thing's page: the printer it is, or the spools of it. */
+export interface ItemBambuddy {
+  printer: BambuddyPrinter | null;
+  spools: FilamentSpool[];
+  lastSyncAt: string | null;
+}
+
+export const bambuddyLinkInput = z.object({ itemId: z.string().min(1).nullable() });
+export const bambuddyDismissInput = z.object({ dismissed: z.boolean() });
 
 // ── Paperless-ngx: documents from a household's Paperless, to sort into things ───────────
 /** Connecting a household's Paperless-ngx (Settings → Household, owners/admins with a real sign-in). */

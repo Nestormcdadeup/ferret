@@ -53,6 +53,7 @@ export type Route =
   | { name: "duplicates" }
   | { name: "tidy-names" }
   | { name: "paperless" }
+  | { name: "printers" }
   | { name: "inbox" }
   | { name: "reviews" }
   | { name: "review"; locationId: string }
@@ -179,6 +180,8 @@ export const INBOX_HREF = "#/inbox";
 
 /** Documents from the household's Paperless-ngx to sort into things (Paperless.tsx). */
 export const PAPERLESS_HREF = "#/paperless";
+/** The household's 3D printers and their filament, from its Bambuddy (Bambuddy.tsx). */
+export const PRINTERS_HREF = "#/printers";
 /** Things that may be the same thing twice, to merge (Duplicates.tsx). */
 export const DUPLICATES_HREF = "#/duplicates";
 /** Names to give capitals, old and new side by side (TidyNames.tsx). */

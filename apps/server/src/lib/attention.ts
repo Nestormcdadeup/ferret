@@ -26,6 +26,7 @@ import { updatesState, updateStatus } from "./updates";
 import { PARTS_AHEAD_DAYS, shoppingList } from "./stock";
 import { type Caller, itemScope, listWarranties } from "./inventory";
 import { listMaintenance } from "./maintenance";
+import { bambuddyTrouble } from "./bambuddy";
 import { inboxCount, syncTrouble } from "./paperless";
 import { readingServerTrouble } from "./reading-servers";
 import { seriesNews } from "./series";
@@ -335,6 +336,11 @@ export async function needsAttention(v: Caller, tr: Tr = translator(undefined, n
   if (paperlessTrouble) {
     out.push({ kind: "paperless", severity: "soon", id: "paperless-trouble", title: tr("Ferret can't reach Paperless"), detail: paperlessTrouble.error, itemId: null, date: null, href: "#/settings" });
   }
+  // Bambuddy (lib/bambuddy.ts), when it has failed for a day.
+  const printerTrouble = await bambuddyTrouble(v);
+  if (printerTrouble) {
+    out.push({ kind: "printers", severity: "soon", id: "bambuddy-trouble", title: tr("Ferret can't reach {name}", { name: "Bambuddy" }), detail: printerTrouble, itemId: null, date: null, href: "#/settings" });
+  }
   // Reading servers (lib/reading-servers.ts): one that has failed for a day.
   for (const trouble of await readingServerTrouble(v)) {
     out.push({ kind: "library", severity: "soon", id: `library-trouble-${trouble.name}`, title: tr("Ferret can't reach {name}", { name: trouble.name }), detail: trouble.error, itemId: null, date: null, href: "#/settings" });
@@ -506,7 +512,7 @@ export async function needsAttention(v: Caller, tr: Tr = translator(undefined, n
   }
 
   // Urgent first; then by kind (things with a deadline before things waiting on someone); then soonest.
-  const order: Record<AttentionItem["kind"], number> = { backup: 0, service: 0, recall: 1, maintenance: 2, return: 3, loan: 3, warranty: 4, support: 4, shopping: 5, coverage: 6, claim: 7, review: 8, roomscan: 8, paperless: 8, library: 8, ai: 9, seen: 10 };
+  const order: Record<AttentionItem["kind"], number> = { backup: 0, service: 0, recall: 1, maintenance: 2, return: 3, loan: 3, warranty: 4, support: 4, shopping: 5, coverage: 6, claim: 7, review: 8, roomscan: 8, paperless: 8, library: 8, printers: 8, ai: 9, seen: 10 };
   return out.sort(
     (a, b) =>
       (a.severity === b.severity ? 0 : a.severity === "urgent" ? -1 : 1) ||

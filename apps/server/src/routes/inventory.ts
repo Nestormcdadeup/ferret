@@ -101,6 +101,8 @@ inventory.get("/me", requireUser, async (c) => {
       videoSearch: canSearchVideos(c.var.deps),
       // A household can connect its Paperless-ngx (lib/paperless.ts).
       paperless: Boolean(c.var.deps.paperless),
+      // …and its Bambuddy (lib/bambuddy.ts).
+      bambuddy: Boolean(c.var.deps.bambuddy),
       // "Scan music": CDs and records looked up on MusicBrainz (the server admin switches it on).
       music: await musicLookupsOn(c.var.deps),
       // "Scan cards": the games whose cards can be looked up, and whether a photo can be read (else they're typed).

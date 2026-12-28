@@ -26,6 +26,7 @@ import {
   DUPLICATES_HREF,
   TIDY_NAMES_HREF,
   PAPERLESS_HREF,
+  PRINTERS_HREF,
   INBOX_HREF,
   DELETED_HREF,
   IMPORT_HREF,
@@ -67,7 +68,7 @@ import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 
 /** `only`: listed only when the household has it set up (useNavGroups). */
-type Link = { href: string; label: MessageDescriptor; icon: string; external?: boolean; only?: "paperless" | "reading" };
+type Link = { href: string; label: MessageDescriptor; icon: string; external?: boolean; only?: "paperless" | "printers" | "reading" };
 
 export const NAV_GROUPS: { title: MessageDescriptor; links: Link[] }[] = [
   {
@@ -91,6 +92,8 @@ export const NAV_GROUPS: { title: MessageDescriptor; links: Link[] }[] = [
       { href: MISPLACED_HREF, label: msg`Can't find`, icon: "icon-[tabler--map-pin-question]" },
       { href: KITS_HREF, label: msg`Kits`, icon: "icon-[tabler--backpack]" },
       { href: READING_HREF, label: msg`Reading`, icon: "icon-[tabler--book]" },
+      // Once the household has connected its Bambuddy.
+      { href: PRINTERS_HREF, label: msg`3D printers`, icon: "icon-[tabler--printer]", only: "printers" },
       { href: PAST_HREF, label: msg`Past things`, icon: "icon-[tabler--history]" },
       { href: DELETED_HREF, label: msg`Recently deleted`, icon: "icon-[tabler--trash]" },
     ],
@@ -140,7 +143,8 @@ export function useNavGroups(householdId?: string) {
   // The same query as Settings' Paperless card, so connecting or disconnecting shows here at once.
   const paperless = useQuery({ queryKey: ["paperless", id], queryFn: api.paperless, enabled: Boolean(id), staleTime: 5 * 60_000 });
   const me = useQuery({ queryKey: ["me"], queryFn: api.me, staleTime: 60_000 });
-  const has = { paperless: Boolean(paperless.data?.connection), reading: Boolean(me.data?.features.photoAi || me.data?.features.receiptAi) };
+  const bambuddy = useQuery({ queryKey: ["bambuddy", id], queryFn: api.bambuddy, enabled: Boolean(id), staleTime: 5 * 60_000 });
+  const has = { paperless: Boolean(paperless.data?.connection), printers: Boolean(bambuddy.data?.connection), reading: Boolean(me.data?.features.photoAi || me.data?.features.receiptAi) };
   return NAV_GROUPS.map((g) => ({ ...g, links: g.links.filter((l) => !l.only || has[l.only]) }));
 }
 

@@ -12,7 +12,7 @@ import { eq, getTableColumns, is } from "drizzle-orm";
 import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import { describe, expect, it } from "vitest";
 import * as schema from "../src/db/schema";
-import type { Paperless } from "../src/ports";
+import type { Bambuddy, Paperless } from "../src/ports";
 import { OPERATIONS } from "../src/lib/openapi";
 import { FakeAi, FakeDownloader, FakeNotifier, FakeProducts, MemoryVectors, pdf, photo, recorded, ReplayReadingServers, setup } from "./helpers";
 
@@ -37,9 +37,17 @@ function annsPaperless(): Paperless {
   };
 }
 
+/** Ann's Bambuddy: a printer and a spool, both named with her secret. */
+const annsBambuddy = (): Bambuddy => ({
+  printers: async () => [{ id: 1, name: `${SECRET} printer`, model: "H3C" }],
+  spools: async () => [{ id: 1, tag: "A1", brand: `${SECRET} Lab`, material: "PLA Basic", color: "Black", colorHex: "#000000", gramsFull: 1000, gramsLeft: 200, printerId: 1 }],
+  status: async () => ({ state: "printing", job: `${SECRET} benchy`, progress: 40, minutesLeft: 12, layer: 4, layers: 10, plateToClear: false, problems: [] }),
+  picture: async () => ({ bytes: new TextEncoder().encode(SECRET), contentType: "image/jpeg" }),
+});
+
 async function annHousehold() {
   // The optional services on, so their routes (and search by meaning, through the vector store) really run.
-  const t = await setup({ ai: new FakeAi(), vectors: new MemoryVectors(), notifier: new FakeNotifier(), downloader: new FakeDownloader(), products: new FakeProducts(), webhooks: { post: async () => ({ status: 200 }) }, paperless: annsPaperless(), readingServers: new ReplayReadingServers(recorded("calibre-9.19.0")) });
+  const t = await setup({ ai: new FakeAi(), vectors: new MemoryVectors(), notifier: new FakeNotifier(), downloader: new FakeDownloader(), products: new FakeProducts(), webhooks: { post: async () => ({ status: 200 }) }, paperless: annsPaperless(), bambuddy: annsBambuddy(), readingServers: new ReplayReadingServers(recorded("calibre-9.19.0")) });
   const ann = await t.user("ann");
   const bob = await t.user("bob");
   const make = async <T = { id: string }>(method: string, url: string, body?: object): Promise<T> => {
@@ -52,6 +60,9 @@ async function annHousehold() {
   const hook = await make("POST", "/api/v1/webhooks", { name: `${SECRET} n8n`, url: `https://hooks.example.com/${SECRET}`, events: ["item.created", "item.updated"] });
   await make("PUT", "/api/v1/paperless", { url: `https://paperless.example.com/${SECRET}`, token: "ann-paperless-token-0123456789", tag: "ferret", copyFiles: true });
   await make("POST", "/api/v1/paperless/sync");
+  await make("PUT", "/api/v1/bambuddy", { url: `https://bambuddy.example.com/${SECRET}`, key: "ann-bambuddy-key-0123456789" });
+  const printers = await make<{ data: { id: string }[] }>("GET", "/api/v1/bambuddy/printers");
+  const spools = await make<{ data: { id: string }[] }>("GET", "/api/v1/bambuddy/spools");
   const property = await make("POST", "/api/v1/properties", { name: `${SECRET} House` });
   const garage = await make("POST", "/api/v1/locations", { propertyId: property.id, name: `${SECRET} Garage` });
   const shelf = await make("POST", "/api/v1/locations", { propertyId: property.id, parentId: garage.id, name: `${SECRET} Shelf` });
@@ -172,6 +183,8 @@ async function annHousehold() {
     "item-notes": note.id,
     webhooks: hook.id,
     "paperless/documents": "41",
+    "bambuddy/printers": printers.data[0]!.id,
+    "bambuddy/spools": spools.data[0]!.id,
     inbox: waiting.id,
     kits: tags.data.find((g) => g.name.startsWith(SECRET))!.id,
     reads: read.id,

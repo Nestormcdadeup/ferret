@@ -55,6 +55,7 @@ import {
 import { NEW_ACCOUNT_JOB, newAccountAlert } from "./new-account";
 import { UNLOCK_JOB, sendUnlockLink } from "./unlock";
 import { WEBHOOK_JOB, WEBHOOK_STATES_JOB, deliverWebhookJob, webhookStatesJob } from "../lib/webhooks";
+import { BAMBUDDY_SYNC_JOB, bambuddyHouseholds, bambuddySyncJob } from "../lib/bambuddy";
 import { PAPERLESS_SYNC_JOB, connectedHouseholds, paperlessSyncJob } from "../lib/paperless";
 import { READING_PROGRESS_JOB, READING_SYNC_JOB, progressToSync, readingProgressJob, readingSyncJob, serversToSync } from "../lib/reading-servers";
 
@@ -173,6 +174,7 @@ export function jobSchedule({
   if (deps.webhooks || reminders) handlers[WEBHOOK_STATES_JOB] = webhookStatesJob(deps);
   if (reminders) handlers[ALERT_JOB] = sendAlertsJob({ ...deps, files, appUrl });
   if (deps.paperless) handlers[PAPERLESS_SYNC_JOB] = paperlessSyncJob(deps, files);
+  if (deps.bambuddy) handlers[BAMBUDDY_SYNC_JOB] = bambuddySyncJob(deps, files);
   if (deps.readingServers) {
     handlers[READING_SYNC_JOB] = readingSyncJob(deps, files);
     handlers[READING_PROGRESS_JOB] = readingProgressJob(deps, files);
@@ -239,6 +241,10 @@ export function jobSchedule({
     },
     every10Minutes: async () => {
       await enqueue(SERVICE_ALERT_JOB);
+      // Each connected household's Bambuddy: its printers, and what's left on each spool (lib/bambuddy.ts).
+      if (deps.bambuddy) {
+        for (const householdId of await bambuddyHouseholds(db).catch(() => [] as string[])) await jobs.enqueue(BAMBUDDY_SYNC_JOB, { householdId }).catch((err) => console.warn(`Couldn't queue a Bambuddy sync: ${String(err)}`));
+      }
       // Each connected household's Paperless: new documents with its tag (lib/paperless.ts).
       if (deps.paperless) {
         const households = await connectedHouseholds(db).catch(() => [] as string[]);

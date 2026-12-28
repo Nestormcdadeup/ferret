@@ -19,6 +19,7 @@ export const ORIGIN_HOW: Record<ItemOrigin, MessageDescriptor> = {
   spreadsheet: msg`from a spreadsheet`,
   homeassistant: msg`from Home Assistant`,
   paperless: msg`from a Paperless document`,
+  bambuddy: msg`from Bambuddy`,
   ferret: msg`from a Ferret export`,
   claude: msg`by Claude`,
   api: msg`by a script (API key)`,
@@ -41,6 +42,7 @@ export const ORIGIN_FILTER: Record<ItemOrigin, MessageDescriptor> = {
   homeassistant: msg`Imported from Home Assistant`,
   ferret: msg`Imported from a Ferret export`,
   paperless: msg`Added from Paperless`,
+  bambuddy: msg`Added from Bambuddy`,
   claude: msg`Added by Claude`,
   api: msg`Added by a script`,
 };

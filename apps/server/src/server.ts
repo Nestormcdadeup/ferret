@@ -67,6 +67,7 @@ import { VllmReranker } from "./adapters/local/reranker";
 import { OpenAiSpeech } from "./adapters/local/speech";
 import { docsScriptHashes, mountDocs, mountWebApp } from "./adapters/local/web";
 import { markAuthProxy, proxyList, withClientAddress } from "./adapters/local/proxy";
+import { NodeBambuddy } from "./adapters/local/bambuddy";
 import { NodePaperless } from "./adapters/local/paperless";
 import { NodeReadingServers } from "./adapters/local/reading-servers";
 import { NodeTls } from "./adapters/local/certificates";
@@ -195,6 +196,7 @@ const deps = {
   webhooks: new NodeWebhookSender(),
   // Not watched either: a household's own Paperless failing is its connection's trouble (Settings, its bell).
   paperless: new NodePaperless(),
+  bambuddy: new NodeBambuddy(),
   readingServers: new NodeReadingServers(),
   homeAssistant: new HomeAssistantWebSocket(),
   recalls: watched(db, "recalls", recalls),
@@ -301,6 +303,7 @@ serve(
   console.log(`   Speech to text: ${on(speech, `${config.SPEECH_MODEL} at ${config.SPEECH_URL}`, "set SPEECH_URL")}`);
   console.log("   Recalls:        the US CPSC's recalls, and the FDA's food and medicine recalls by barcode, if the server admin switches them on (Settings → Server)");
   console.log("   Paperless-ngx:  each household can connect its own (Settings → Household)");
+  console.log("   Bambuddy:       each household can connect its own (Settings → Household)");
   console.log("   Books:          Open Library for ISBNs (then Google Books, with a key), if the server admin switches it on (Settings → Server)");
   console.log("   Open Food Facts: groceries, household goods and toiletries the barcode lookup doesn't know, if the server admin switches it on (Settings → Server)");
   console.log("   Exchange rates: the European Central Bank's, for prices in other currencies, if the server admin switches them on (Settings → Server)");

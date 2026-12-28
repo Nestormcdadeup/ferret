@@ -24,6 +24,7 @@ import { DeleteHousehold } from "./DeleteForGood";
 import { GuestLinksCard } from "./GuestLinks";
 import { ShareLinks } from "./Shares";
 import { Webhooks } from "./Webhooks";
+import { BambuddyCard } from "./Bambuddy";
 import { PaperlessCard } from "./Paperless";
 import { WeeklySummary } from "./PayOff";
 import { Household } from "./Household";
@@ -112,6 +113,7 @@ export function Settings(props: { section: SettingsSection; householdName: strin
             <DoItForUsCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <NamesCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <PaperlessCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
+            <BambuddyCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <ReadingServersCard householdId={householdId} canManage={role !== "viewer"} />
             <DataExport householdName={householdName} householdId={householdId} />
             <SigningKeyCard householdId={householdId} />

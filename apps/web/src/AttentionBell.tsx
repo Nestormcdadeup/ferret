@@ -32,6 +32,7 @@ const KIND: Record<AttentionItem["kind"], { icon: string; label: MessageDescript
   ai: { icon: "icon-[tabler--sparkles]", label: msg`Suggestion` },
   seen: { icon: "icon-[tabler--eye-check]", label: msg`Keeping track` },
   paperless: { icon: "icon-[tabler--file-import]", label: msg`Paperless` },
+  printers: { icon: "icon-[tabler--printer]", label: msg`3D printers` },
   library: { icon: "icon-[tabler--books]", label: msg`Book servers` },
 };
 

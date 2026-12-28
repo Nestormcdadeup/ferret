@@ -50,6 +50,8 @@ import {
   itemReader,
   readingProgress,
   itemRead,
+  bambuddyPrinter,
+  filamentSpool,
   readingServer,
   readingSource,
 } from "../db/schema";
@@ -149,6 +151,9 @@ export async function householdData(v: Caller, root: string, householdName: stri
     v.db.select().from(readingSource).where(and(eq(readingSource.householdId, h), isNotNull(readingSource.itemId))),
   ]);
   const doers = [...new Set([...logs.map((l) => l.doneBy), ...moves.map((m) => m.userId), ...readings.map((r) => r.userId), ...sightings.map((x) => x.userId), ...reviews.map((r) => r.startedBy)].filter((id): id is string => !!id))];
+  // Bambuddy's printers and spools linked to things (never its key: lib/bambuddy.ts).
+  const printers = await v.db.select().from(bambuddyPrinter).where(and(eq(bambuddyPrinter.householdId, h), isNotNull(bambuddyPrinter.itemId)));
+  const spools = await v.db.select().from(filamentSpool).where(and(eq(filamentSpool.householdId, h), isNotNull(filamentSpool.itemId)));
   const people = doers.length ? await v.db.select({ id: user.id, name: user.name }).from(user).where(inList(user.id, doers)) : [];
   const liveProperties = live(properties);
   const livePlaces = live(places);
@@ -285,6 +290,8 @@ export async function householdData(v: Caller, root: string, householdName: stri
         reads: myReads.filter((x) => x.itemId === r.itemId).map((x) => ({ format: x.format, startedOn: x.startedOn, finishedOn: x.finishedOn, outcome: x.outcome })),
       })),
     /** E-book, comic and audiobook servers the household connected (never how Ferret signs in to them). */
+    printers: printers.map((p) => ({ itemId: p.itemId, name: p.name, model: p.model })),
+    filamentSpools: spools.map((s) => ({ itemId: s.itemId, brand: s.brand, material: s.material, color: s.color, gramsFull: s.gramsFull, gramsLeft: s.gramsLeft })),
     readingServers: servers.map((r) => ({ id: r.id, kind: r.kind, name: r.name, url: r.url })),
     /** Titles on those servers that are copies of things here. */
     readingSources: sources

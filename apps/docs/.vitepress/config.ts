@@ -94,6 +94,7 @@ export default defineConfig({
             { text: "Walking through a room", link: "/guide/walkthrough" },
             { text: "Importing", link: "/guide/importing" },
             { text: "Paperless-ngx", link: "/guide/paperless" },
+            { text: "3D printers (Bambuddy)", link: "/guide/bambuddy" },
             { text: "Places and boxes", link: "/guide/places-and-boxes" },
             { text: "QR labels and NFC tags", link: "/guide/labels" },
             { text: "Categories and tags", link: "/guide/categories-and-tags" },

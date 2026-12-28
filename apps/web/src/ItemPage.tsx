@@ -60,6 +60,7 @@ import { Warranties } from "./Warranties";
 import { ItemLinks } from "./Links";
 import { PartOfLine, PartsCard } from "./Parts";
 import { FromWeb } from "./FromWeb";
+import { ItemBambuddyCard } from "./Bambuddy";
 import { PaperlessAttachButton } from "./Paperless";
 import { useFeatures } from "./lib/features";
 import { StockCard } from "./Stock";
@@ -701,6 +702,8 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
           <Trans>How-to video</Trans>
         </ChipButton>
       )}
+      {/* The 3D printer it is, or what's left on the spools of it (Bambuddy). */}
+      {features?.bambuddy && <ItemBambuddyCard itemId={itemId} householdId={householdId} />}
       <StockCard item={item.data} householdId={householdId} canEdit={canEdit && !item.data.disposition} />
       {/* Its bags, filters…: things of their own, with stock and where to buy them; and the ones its manual lists. */}
       <PartsCard item={item.data} householdId={householdId} canEdit={canEdit && !item.data.disposition} />

@@ -17,6 +17,11 @@ import type { InboxCreate, InboxEntry, ItemImportCheck, ItemImportResult, ItemSh
   ReceiptLinesInput,
   ReceiptLinesKnown,
   ToConfirm,
+  BambuddyConnection,
+  BambuddyInput,
+  BambuddyPrinter,
+  FilamentSpool,
+  ItemBambuddy,
   PaperlessConnection,
   PaperlessDocument,
   PaperlessInput,
@@ -402,7 +407,7 @@ export const api = {
   /** Whether you're the server admin (who sees Settings → Server). */
   /** The language Ferret writes to you in (emails, push) — saved with the account. */
   setMyLanguage: (language: string | null) => request<{ language: string | null }>("/me/language", { method: "PUT", body: JSON.stringify({ language }) }),
-  me: () => request<{ serverAdmin: boolean; language: string | null; features: { fromWeb: boolean; homeAssistant: boolean; roomScan: boolean; textAi: boolean; speech: boolean; photoAi?: boolean; receiptAi?: boolean; paperless?: boolean; videoSearch?: boolean; music?: boolean; cards?: CardGame[]; cardPhotos?: boolean; collectibles?: CollectibleKind[]; graded?: GradingService[] } }>("/me"),
+  me: () => request<{ serverAdmin: boolean; language: string | null; features: { fromWeb: boolean; homeAssistant: boolean; roomScan: boolean; textAi: boolean; speech: boolean; photoAi?: boolean; receiptAi?: boolean; paperless?: boolean; bambuddy?: boolean; videoSearch?: boolean; music?: boolean; cards?: CardGame[]; cardPhotos?: boolean; collectibles?: CollectibleKind[]; graded?: GradingService[] } }>("/me"),
   backupStatus: () => request<BackupStatus>("/backup"),
   serverSecrets: () => request<ServerSecrets>("/server/secrets"),
   serverAddress: () => request<ServerAddress>("/server/address"),
@@ -889,6 +894,20 @@ export const api = {
   testNotification: (id: string) => request<{ sent: true }>(`/notifications/${id}/test`, { method: "POST" }),
 
   /** The household's webhooks (owners/admins, a real sign-in). */
+  bambuddy: () => request<{ available: boolean; local: boolean; connection: BambuddyConnection | null }>("/bambuddy"),
+  connectBambuddy: (input: BambuddyInput) => request<BambuddyConnection>("/bambuddy", { method: "PUT", body: JSON.stringify(input) }),
+  disconnectBambuddy: () => request<void>("/bambuddy", { method: "DELETE" }),
+  syncBambuddy: () => request<BambuddyConnection>("/bambuddy/sync", { method: "POST" }),
+  bambuddyPrinters: () => request<{ data: BambuddyPrinter[] }>("/bambuddy/printers"),
+  linkPrinter: (id: string, itemId: string | null) => request<void>(`/bambuddy/printers/${id}`, { method: "PUT", body: JSON.stringify({ itemId }) }),
+  addPrinter: (id: string) => request<{ item: { id: string; name: string } }>(`/bambuddy/printers/${id}/add`, { method: "POST" }),
+  /** `at` makes each one a new picture. */
+  printerPictureUrl: (id: string, at: number) => `/api/v1/bambuddy/printers/${id}/picture?at=${at}`,
+  bambuddySpools: () => request<{ data: FilamentSpool[] }>("/bambuddy/spools"),
+  linkSpool: (id: string, itemId: string | null) => request<void>(`/bambuddy/spools/${id}`, { method: "PUT", body: JSON.stringify({ itemId }) }),
+  addSpool: (id: string) => request<{ item: { id: string; name: string } }>(`/bambuddy/spools/${id}/add`, { method: "POST" }),
+  dismissSpool: (id: string, dismissed: boolean) => request<void>(`/bambuddy/spools/${id}/dismiss`, { method: "POST", body: JSON.stringify({ dismissed }) }),
+  itemBambuddy: (itemId: string) => request<ItemBambuddy>(`/bambuddy/items/${itemId}`),
   paperless: () => request<{ available: boolean; local: boolean; connection: PaperlessConnection | null }>("/paperless"),
   connectPaperless: (input: PaperlessInput) => request<PaperlessConnection>("/paperless", { method: "PUT", body: JSON.stringify(input) }),
   disconnectPaperless: () => request<void>("/paperless", { method: "DELETE" }),

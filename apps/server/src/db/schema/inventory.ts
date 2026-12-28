@@ -1030,6 +1030,73 @@ export const paperlessDocument = sqliteTable(
 );
 
 /**
+ * A household's Bambuddy (lib/bambuddy.ts): one per household, set up by its owner or an admin. The API key is sealed
+ * with the household key; Ferret only reads.
+ */
+export const bambuddyConnection = sqliteTable("bambuddy_connection", {
+  householdId: text("household_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  /** Where people open it, when that isn't `url`. */
+  webUrl: text("web_url"),
+  keySealed: text("key_sealed").notNull(),
+  /** May be on the server's own network: set up by whoever runs this Ferret (the server admin). */
+  allowLocal: integer("allow_local", { mode: "boolean" }).notNull().default(false),
+  lastSyncAt: integer("last_sync_at", { mode: "timestamp_ms" }),
+  lastError: text("last_error"),
+  /** Since when syncing has failed without a success (the bell, after a day). */
+  failingSince: integer("failing_since", { mode: "timestamp_ms" }),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamps.createdAt,
+});
+
+/** A printer in the household's Bambuddy, and the thing it is. What it's doing isn't kept: it's asked when looked at. */
+export const bambuddyPrinter = sqliteTable(
+  "bambuddy_printer",
+  {
+    id: id(),
+    householdId: householdId(),
+    /** Bambuddy's number for it. */
+    remoteId: integer("remote_id").notNull(),
+    name: text("name").notNull(),
+    model: text("model"),
+    itemId: text("item_id").references(() => item.id, { onDelete: "set null" }),
+    /** Bambuddy no longer lists it. */
+    goneAt: integer("gone_at", { mode: "timestamp_ms" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [uniqueIndex("bambuddy_printer_household_remote").on(t.householdId, t.remoteId), index("bambuddy_printer_item_idx").on(t.itemId)],
+);
+
+/** A spool of filament Bambuddy tracks, what's left on it at the last sync, and the thing it's one of. */
+export const filamentSpool = sqliteTable(
+  "filament_spool",
+  {
+    id: id(),
+    householdId: householdId(),
+    /** The spool's own tag when it has one (the same spool added to Bambuddy again), else Bambuddy's number for it. */
+    remoteKey: text("remote_key").notNull(),
+    brand: text("brand"),
+    /** "PLA Basic": Bambuddy's material and subtype. */
+    material: text("material").notNull(),
+    color: text("color"),
+    colorHex: text("color_hex"),
+    gramsFull: integer("grams_full").notNull(),
+    gramsLeft: integer("grams_left").notNull(),
+    /** The printer it's in (Bambuddy's number). */
+    printerRemoteId: integer("printer_remote_id"),
+    itemId: text("item_id").references(() => item.id, { onDelete: "set null" }),
+    /** Someone said not to ask about it. */
+    dismissedAt: integer("dismissed_at", { mode: "timestamp_ms" }),
+    /** Bambuddy no longer lists it (used up and archived, or removed). */
+    goneAt: integer("gone_at", { mode: "timestamp_ms" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [uniqueIndex("filament_spool_household_key").on(t.householdId, t.remoteKey), index("filament_spool_item_idx").on(t.itemId)],
+);
+
+/**
  * A room scan (lib/room-scans.ts): one to five photos of a room or box; the vision model lists what it sees
  * (`candidates`, with boxes where the model gives them), someone ticks what to keep, and those become items there.
  * pending (being looked at) → ready (to review) → done (items made) | failed. Its photos are stored encrypted

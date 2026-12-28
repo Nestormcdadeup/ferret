@@ -22,7 +22,7 @@
  *   Speech    → a Whisper-style transcription server (OpenAI-compatible /v1/audio/transcriptions)
  */
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
-import type { SeriesHit, SeriesInfo, GradedInfo, GradingService, MarketListing, StolenBikeReport, EnergyStarMatch, FuelEconomyVehicle, CardGame, CardInfo, CoinIssuer, CollectibleInfo, CollectibleKind, CollectiblePrice, ExchangeRates, PlanLimits } from "@ferret/shared";
+import type { SeriesHit, SeriesInfo, GradedInfo, GradingService, MarketListing, StolenBikeReport, EnergyStarMatch, FuelEconomyVehicle, CardGame, CardInfo, CoinIssuer, CollectibleInfo, CollectibleKind, CollectiblePrice, ExchangeRates, PlanLimits, PrinterStatus } from "@ferret/shared";
 import type { SupportRelease } from "./db/schema/inventory";
 import type * as schema from "./db/schema";
 import type { Catalogs } from "./lib/language";
@@ -581,6 +581,40 @@ export class PaperlessError extends Error {
   }
 }
 
+/** Where a household's Bambuddy is, and the API key Ferret reads it with. */
+export interface BambuddyTarget {
+  url: string;
+  key: string;
+  /** May be on the server's own network (set up by whoever runs this Ferret). */
+  allowLocal: boolean;
+}
+
+export interface BambuddySpool {
+  id: number;
+  /** The spool's own RFID tag, when it has one. */
+  tag: string | null;
+  brand: string | null;
+  material: string;
+  color: string | null;
+  colorHex: string | null;
+  gramsFull: number;
+  gramsLeft: number;
+  /** The printer it's in. */
+  printerId: number | null;
+}
+
+/** A household's Bambuddy (3D printers), read with its API key — only ever read: Ferret starts and changes nothing. */
+export interface Bambuddy {
+  printers(target: BambuddyTarget): Promise<{ id: number; name: string; model: string | null }[]>;
+  spools(target: BambuddyTarget): Promise<BambuddySpool[]>;
+  status(target: BambuddyTarget, printerId: number): Promise<PrinterStatus>;
+  /** A picture from the printer's camera, taken now. */
+  picture(target: BambuddyTarget, printerId: number): Promise<{ bytes: Uint8Array; contentType: string }>;
+}
+
+/** Why Bambuddy couldn't be read, in words a person can act on. */
+export class BambuddyError extends Error {}
+
 /** Where a household's reading server is (lib/reading-servers.ts), and whether it may be on the server's own network. */
 export interface ReadingServerTarget {
   url: string;
@@ -792,6 +826,8 @@ export interface Deps {
   webhooks?: WebhookSender;
   /** A household's Paperless-ngx (lib/paperless.ts). Absent: the Paperless connection is hidden. */
   paperless?: Paperless;
+  /** A household's Bambuddy (lib/bambuddy.ts). Absent: the Bambuddy connection is hidden. */
+  bambuddy?: Bambuddy;
   /** A household's e-book, comic and audiobook servers (lib/reading-servers.ts). Absent: Reading servers are hidden. */
   readingServers?: ReadingServers;
   /** Barcode → product details (UPCitemdb), for naming scanned things. */
