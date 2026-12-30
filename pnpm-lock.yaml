@@ -132,6 +132,9 @@ importers:
       '@lingui/react':
         specifier: 6.13.0
         version: 6.13.0(@babel/core@7.29.19)(react@19.3.1)
+      '@tanstack/history':
+        specifier: 1.162.5
+        version: 1.162.5
       '@tanstack/react-query':
         specifier: ^5.108.7
         version: 5.108.7(@types/react@19.3.3)(react@19.3.1)

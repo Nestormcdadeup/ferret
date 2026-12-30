@@ -9,8 +9,8 @@
  */
 import type { ItemOrigin } from "@ferret/shared";
 import { type MissingDetail, missingDetails } from "@ferret/shared/utils";
+import { createBrowserHistory, parseHref } from "@tanstack/history";
 import {
-  createHashHistory,
   createRootRoute,
   createRoute,
   createRouter,
@@ -565,7 +565,15 @@ if (!window.history.state?.__TSR_key) stampEntry(0);
 window.addEventListener("popstate", () => {
   if (!window.history.state?.__TSR_key) stampEntry((history.location.state.__TSR_index ?? 0) + 1);
 });
-const history = createHashHistory();
+/**
+ * The library's createHashHistory, but reading only what's after the `#`: it adds the page's own `?…` (before the `#`)
+ * to the route, so at `/?q=drill` the search kept in the address (Search.tsx) came back one `?q=drill` longer each time
+ * it was written, searching again without end. Those (`?confirm=`, `?ref=`…) are read from `location.search`.
+ */
+const history = createBrowserHistory({
+  parseLocation: () => parseHref(window.location.hash.slice(1) || "/", window.history.state),
+  createHref: (href) => `${window.location.pathname}${window.location.search}#${href}`,
+});
 setHistory(history);
 
 export const router = createRouter({
