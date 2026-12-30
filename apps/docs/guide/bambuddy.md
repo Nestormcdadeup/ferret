@@ -27,6 +27,9 @@ A Bambuddy on your own network (`http://10.0.0.5:8000`) can only be connected by
 far along it is and about how long is left, and what went wrong if it stopped. **Print still on the plate** means
 Bambuddy is waiting for you to clear it.
 
+![3D printers: one printing a drawer divider at 62%, with about 47 minutes left, and one finished with the print still on the plate](/screenshots/printers-light.webp){.shot .light-only}
+![3D printers: one printing a drawer divider at 62%, with about 47 minutes left, and one finished with the print still on the plate](/screenshots/printers-dark.webp){.shot .dark-only}
+
 - **Show the camera** takes a picture now. Pictures aren't kept, and API keys can't see them.
 - **Live video** and **Open Bambuddy** open Bambuddy itself.
 

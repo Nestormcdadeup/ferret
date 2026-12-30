@@ -21,7 +21,7 @@
  * address that keeps missing has to wait (`labelMissed`).
  */
 import type { CategoryField, GuestAccess, GuestLinkInput, GuestLinkPatch, GuestLinkSummary, GuestView, LocationNode } from "@ferret/shared";
-import { and, eq, isNull, like, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, like, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { attachment, collection, guestLink, item, label, location, property, rateLimit, user } from "../db/schema";
 import { categoryInfo } from "./catalog";
@@ -175,17 +175,25 @@ async function placesAbove(v: Caller, locationId: string | null) {
   return ids;
 }
 
-/** The boxes a thing is in, innermost first. */
+type Box = { id: string; name: string; hidden: boolean; containerItemId: string | null; gone: boolean };
+const boxFields = { id: item.id, name: item.name, hidden: item.hiddenFromGuests, containerItemId: item.containerItemId, gone: sql<boolean>`${item.disposition} is not null`.mapWith(Boolean) };
+
+/**
+ * The boxes a thing is in, innermost first — sold and lost ones too: what was in a hidden safe stays hidden until it's
+ * put somewhere else. (Only the ones still here are shown, or lead to a link: `here`.)
+ */
 async function boxesAbove(v: Caller, containerItemId: string | null) {
-  const boxes: { id: string; name: string; hidden: boolean }[] = [];
+  const boxes: Box[] = [];
   for (let id = containerItemId; id && !boxes.some((b) => b.id === id); ) {
-    const [box] = await v.db.select(thing).from(item).where(and(eq(item.id, id), itemScope(v)));
+    const [box] = await v.db.select(boxFields).from(item).where(and(eq(item.id, id), itemScope(v, { gone: "include" })));
     if (!box) break;
     boxes.push(box);
     id = box.containerItemId;
   }
   return boxes;
 }
+/** The boxes up to the first that's gone. */
+const here = <T extends { gone: boolean }>(boxes: T[]) => boxes.slice(0, [...boxes, { gone: true }].findIndex((b) => b.gone));
 
 const covers = (g: Pick<Row, "everything" | "locationId" | "itemId" | "collectionId">, placeIds: string[], boxIds: string[], collectionId: string | null) =>
   g.everything || (g.collectionId != null && g.collectionId === collectionId) || (g.locationId != null && placeIds.includes(g.locationId)) || (g.itemId != null && boxIds.includes(g.itemId));
@@ -218,7 +226,7 @@ async function linksOver(v: Caller, target: Target): Promise<{ links: Row[]; hid
     const by = boxes.find((b) => b.hidden);
     hiddenIn = by ? { id: by.id, name: by.name } : null;
     // A box's own link shows what's in it.
-    boxIds = [...(it.isContainer ? [it.id] : []), ...boxes.map((b) => b.id)];
+    boxIds = [...(it.isContainer ? [it.id] : []), ...here(boxes).map((b) => b.id)];
     placeIds = await placesAbove(v, it.locationId);
     collectionId = it.collectionId;
   } else if ("collectionId" in target) {
@@ -318,6 +326,13 @@ export async function labelMissed(db: Caller["db"], address: string | null, now 
     .onConflictDoUpdate({ target: rateLimit.key, set: { count: sql`${rateLimit.count} + 1` } });
 }
 
+/** On a box's own page: the boxes inside it, not it or what it's in. On a label for one thing: none, that's not the label's to say. */
+const within = (boxes: Box[], g: Shown) => {
+  if (!g.itemId) return boxes;
+  const at = boxes.findIndex((b) => b.id === g.itemId);
+  return g.single || at < 0 ? [] : boxes.slice(0, at);
+};
+
 /** The things in a link's area that guests may see. */
 async function thingsShown(v: Caller, g: Shown) {
   const where = [itemScope(v)];
@@ -336,11 +351,12 @@ async function thingsShown(v: Caller, g: Shown) {
     .where(and(...where))
     // A collection in its own order (volumes), then by name.
     .orderBy(...(g.collectionId ? [sql`${item.collectionNumber} is null`, item.collectionNumber] : []), sql`${item.name} collate nocase`);
-  // The boxes they're in: a collection's things are in boxes that aren't part of it.
-  const boxes = g.collectionId ? await v.db.select(thing).from(item).where(and(itemScope(v), eq(item.isContainer, true))) : rows;
-  const byId = new Map(boxes.map((r) => [r.id, r]));
+  // The boxes they're in, wherever those are: a collection's things are in boxes that aren't part of it, and a gone one
+  // still hides what was in it.
+  const holders = v.db.select({ id: item.containerItemId }).from(item).where(and(eq(item.householdId, v.householdId), isNotNull(item.containerItemId)));
+  const byId = new Map((await v.db.select(boxFields).from(item).where(and(itemScope(v, { gone: "include" }), inArray(item.id, holders)))).map((b) => [b.id, b]));
   const boxesOf = (r: (typeof rows)[number]) => {
-    const boxes: { id: string; name: string; hidden: boolean; containerItemId: string | null }[] = [];
+    const boxes: Box[] = [];
     for (let at = byId.get(r.containerItemId ?? ""); at && !boxes.includes(at); at = byId.get(at.containerItemId ?? "")) boxes.push(at);
     return boxes;
   };
@@ -354,7 +370,10 @@ async function thingsShown(v: Caller, g: Shown) {
       spots.forEach((i, n) => (rows[i] = sorted[n]!));
     }
   }
-  return rows.map((r) => ({ ...r, boxes: boxesOf(r) })).filter((r) => !r.hidden && r.name !== PLACEHOLDER && !r.boxes.some((b) => b.hidden));
+  return rows
+    .map((r) => ({ ...r, boxes: boxesOf(r) }))
+    .filter((r) => !r.hidden && r.name !== PLACEHOLDER && !r.boxes.some((b) => b.hidden))
+    .map((r) => ({ ...r, boxes: within(here(r.boxes), g) }));
 }
 
 /** What the link shows now. Counts the opening. */
@@ -369,6 +388,9 @@ export async function guestView(v: Caller, g: Shown): Promise<GuestView> {
     areaOf(v, g),
     g.collectionId ? guestDetailFields(v, g.collectionId) : [],
   ]);
+  // The box this is the page of isn't among the things in it: its note for guests ("Lock it after") goes at the top.
+  const [box] = g.itemId && !g.single ? await v.db.select(boxFields).from(item).where(and(eq(item.id, g.itemId), itemScope(v))) : [];
+  const [noted] = box && !box.hidden && !(await boxesAbove(v, box.containerItemId)).some((b) => b.hidden) ? await v.db.select({ note: item.guestNote }).from(item).where(eq(item.id, box.id)) : [];
 
   // Where it is, from the link's area inwards: on the garage's page, "Cabinet › Drawer 2 › Red box".
   const placeById = new Map(places.map((l) => [l.id, l]));
@@ -413,6 +435,7 @@ export async function guestView(v: Caller, g: Shown): Promise<GuestView> {
   const extras = fields.filter((f) => shows.has(`field:${f.key}`));
   return {
     name: g.name,
+    ...(noted?.note && { note: noted.note }),
     ...(!g.collectionId && { places: [...levels.values()].sort((a, b) => placeRank.get(a.id)! - placeRank.get(b.id)!) }),
     things: things.map((r) => ({
       id: r.id,
@@ -446,7 +469,7 @@ export async function guestPhoto(v: Caller, g: Shown, attachmentId: string) {
   const [it] = await v.db.select(thing).from(item).where(and(eq(item.id, file.itemId), itemScope(v)));
   if (!it || it.hidden || it.name === PLACEHOLDER) throw none();
   const boxes = await boxesAbove(v, it.containerItemId);
-  if (boxes.some((b) => b.hidden) || !(g.single ? it.id === g.itemId : covers(g, g.locationId ? await placesAbove(v, it.locationId) : [], boxes.map((b) => b.id), it.collectionId))) throw none();
+  if (boxes.some((b) => b.hidden) || !(g.single ? it.id === g.itemId : covers(g, g.locationId ? await placesAbove(v, it.locationId) : [], here(boxes).map((b) => b.id), it.collectionId))) throw none();
   const picture = (await picturesOf(v, [it.id])).get(it.id);
   if (picture?.id !== file.id) throw none();
   return { householdId: v.householdId, key: picture.key };

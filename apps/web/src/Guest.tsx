@@ -117,7 +117,7 @@ function Contents({ view: v, at, base, photoUrl }: { view: GuestView; at?: strin
     setLimit(PAGE);
     setLed(thing);
   };
-  const hereNote = v.things.find((it) => it.id === hereId)?.note;
+  const hereNote = hereId ? v.things.find((it) => it.id === hereId)?.note : v.note;
   const searching = query.trim() !== "";
   const found = v.things.filter((it) => matches([it.name, it.where, it.make, it.note, ...(it.details ?? []).map((d) => d.value)].filter(Boolean).join(" "), query));
   const foundPlaces = searching ? (v.places ?? []).filter((p) => matches(p.name, query)) : [];

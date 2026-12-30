@@ -52,6 +52,9 @@ tap, to start from. You'll find it on:
 - **A room or any place**, for the places inside it (a rack's shelves), and separately for the boxes and things kept right there.
 - **A box**, for what's inside it.
 
+![Arranging Shelf 1: Box 1 to Box 3 in order, each with arrows to move it, and Save the order](/screenshots/arrange-light.webp){.shot .light-only}
+![Arranging Shelf 1: Box 1 to Box 3 in order, each with arrows to move it, and Save the order](/screenshots/arrange-dark.webp){.shot .dark-only}
+
 Places keep their order everywhere they're listed, and guests with a [guest link](./guest-links) see the same order. What
 you add later comes after what you arranged. To undo it, tap **Arrange** and then **By name again** (places) or **Latest
 changes first again** (boxes and things), which is how Ferret lists them until you arrange them.

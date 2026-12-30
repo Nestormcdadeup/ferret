@@ -31,6 +31,9 @@ Ferret is on your home network only, guests need to be on your Wi-Fi — see
 
 ## What guests see
 
+![What a guest sees: Our garage, with its places, its boxes and what's inside each, and its loose things, two of them with a note](/screenshots/guest-link-light.webp){.shot .light-only}
+![What a guest sees: Our garage, with its places, its boxes and what's inside each, and its loose things, two of them with a note](/screenshots/guest-link-dark.webp){.shot .dark-only}
+
 A page for each level. The garage's page shows only what's directly in the garage: its **places** (cabinets, shelves),
 its **boxes**, and the loose **things**, each in their own group. Tap a place or a box to see what's in it, and use the
 trail at the top (*Garage › Cabinet*) or your phone's Back to go up again.
@@ -46,7 +49,7 @@ any of the details its things have (a filament's colour and material, say). None
 change them later without printing a new code.
 
 For anything else a guest should know, edit the thing and fill in **Note for guests** (*The 10 mm is missing*). Every guest
-link that shows the thing shows this note too. Your own **Notes** stay private.
+link that shows the thing shows this note too. A box's note is at the top of its page (*Lock it after*). Your own **Notes** stay private.
 
 If you've [arranged](./places-and-boxes#arrange) your places, or what's on a shelf or in a box, guests see the same order.
 
@@ -75,7 +78,7 @@ Collections don't have this switch.
 ## Hiding something
 
 Turn on **Hide from guests** when you edit a thing (or pick it in the **⋯** menu on the thing's page). No guest link shows it then. Hide a
-box, and everything inside it is hidden too.
+box, and everything inside it is hidden too. If you remove the box or mark it sold, what was in it stays hidden.
 
 A thing's page says when guests can see it, and with which guest link, and what that link covers if its
 name doesn't say: *Guests can see this with the guest link Our garage (Garage)*. So does a

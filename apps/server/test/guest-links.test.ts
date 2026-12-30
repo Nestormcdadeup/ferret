@@ -228,6 +228,9 @@ describe("guest links", () => {
       expect(JSON.stringify(view)).not.toContain("SECRET");
     }
     expect((await g.see(link.token)).things.find((t) => t.name === "Toolbox")).toMatchObject({ note: "Lock it after" });
+    // The box's own page has the box's note at the top.
+    for (const view of [await g.see(own.token), await json<GuestView>(g.open("label", `/${code}`))]) expect(view.note).toBe("Lock it after");
+    expect(await g.see(link.token)).not.toHaveProperty("note");
     // A label shows the details its link does.
     expect((await json<GuestView>(g.open("label", `/${code}`))).things.find((t) => t.name === "Sockets")).toMatchObject({ quantity: 9 });
     expect((await g.see(own.token)).things.find((t) => t.name === "Sockets")).not.toHaveProperty("quantity");
@@ -332,6 +335,47 @@ describe("guest links", () => {
     expect(await g.access("items", ring.id)).toMatchObject({ hidden: false, hiddenIn: { id: safe.id, name: "Safe" } });
     const history = await json<{ data: { summary: string }[] }>(ann.as(`/api/v1/items/${safe.id}/history`));
     expect(history.data[0]!.summary).toContain("hidden from guests");
+  });
+
+  it("keeps what was in a hidden box hidden when the box is sold or removed", async () => {
+    const g = await garage();
+    const { ann } = g;
+    const link = await make(ann, { name: "Garage", locationId: g.garage });
+    const all = await make(ann, { name: "All", everything: true });
+    const coins = await json<{ id: string }>(send(ann, "POST", "/api/v1/collections", { name: "Coins" }));
+    const collected = await make(ann, { name: "Coins", collectionId: coins.id });
+    const names = async () => Promise.all([link, all, collected].map(async (l) => (await g.see(l.token)).things.map((t) => t.name)));
+    const safe = async () => {
+      const box = await ann.addItem({ name: "Safe", isContainer: true, locationId: g.garage, hiddenFromGuests: true, guestNote: "SECRET" });
+      const pouch = await ann.addItem({ name: "Pouch", isContainer: true, containerItemId: box.id });
+      const coin = await ann.addItem({ name: "Coin", containerItemId: pouch.id, collectionId: coins.id });
+      return { box, pouch, coin, shot: await ann.upload(coin.id, await photo(), "coin.jpg") };
+    };
+    const nothing = [[], [], []];
+    const sold = await safe();
+    const own = await make(ann, { name: "Safe", itemId: sold.box.id });
+    expect(await (await g.open(own.token)).text()).not.toContain("SECRET");
+    await send(ann, "PATCH", `/api/v1/items/${sold.box.id}`, { disposition: "sold" });
+    expect(await names()).toEqual(nothing);
+    expect((await g.open(link.token, `/photos/${sold.shot.id}`)).status).toBe(404);
+    expect(await g.access("items", sold.coin.id)).toMatchObject({ hiddenIn: { name: "Safe" } });
+    // Put somewhere else: seen again.
+    await send(ann, "PATCH", `/api/v1/items/${sold.pouch.id}`, { containerItemId: null });
+    expect((await names())[0]).toEqual(["Coin", "Pouch"]);
+    for (const id of [sold.pouch.id, sold.coin.id]) await send(ann, "DELETE", `/api/v1/items/${id}`);
+
+    // Removed: what was in it comes loose, hidden itself now. The same for a box inside the hidden one.
+    const [a, b] = [await safe(), await safe()];
+    await send(ann, "DELETE", `/api/v1/items/${a.box.id}`);
+    await send(ann, "DELETE", `/api/v1/items/${b.pouch.id}`);
+    expect(await names()).toEqual(nothing);
+    expect(await g.access("items", a.pouch.id)).toMatchObject({ hidden: true });
+    expect(await g.access("items", b.coin.id)).toMatchObject({ hidden: true });
+    // A box nobody hid leaves its things as they were.
+    const open = await ann.addItem({ name: "Open", isContainer: true, locationId: g.garage });
+    await ann.addItem({ name: "Rag", containerItemId: open.id });
+    await send(ann, "DELETE", `/api/v1/items/${open.id}`);
+    expect((await names())[0]).toEqual(["Rag"]);
   });
 
   it("goes off and on, gets a new code, and stops when its place, its maker or it goes", async () => {

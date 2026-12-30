@@ -2832,6 +2832,8 @@ export interface GuestAccess {
 /** What a guest sees — all of it. Built field by field (lib/guest-links.ts): add to it only what any stranger may know. */
 export interface GuestView {
   name: string;
+  /** A box's page: the box's own note for guests. */
+  note?: string;
   /** The places in it that hold something, to go through level by level. Left out for a collection: one list. */
   places?: { id: string; name: string; /** The place it's in; null at the top. */ in: string | null }[];
   things: {

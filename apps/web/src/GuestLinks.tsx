@@ -175,7 +175,7 @@ export function GuestLinksCard({ householdId }: { householdId: string }) {
           <HelpLink page={HELP} label={t`Guest links`} />
         </h2>
         <p className="text-sm text-base-content/70">
-          <Trans>A QR code or link for a room, a cabinet, a box or a collection: a guest opens it and sees what's in there, without an account. They see names, photos and where things are, and only the other details you pick for a collection.</Trans>
+          <Trans>A QR code or link for a room, a cabinet, a box or a collection: a guest opens it and sees what's in there, without an account. They see names, photos, where things are and your notes for guests, and only the other details you pick.</Trans>
         </p>
         {!feature.on && <NotInPlan feature="shareLinks" planName={feature.planName} />}
         {links.isError && <div className="alert alert-soft alert-error">{links.error.message}</div>}
@@ -265,7 +265,7 @@ function NewGuestLink({ householdId, target, name, onMade, onClose }: { househol
   return (
     <form className="flex flex-col gap-4" onSubmit={onSubmit}>
       <p className="text-base-content/80">
-        <Trans>Makes a QR code to print and a link to send. Anyone who opens it sees what's in there: names, photos and where things are. Not values, notes, serial numbers or files, and they can't change anything.</Trans>
+        <Trans>Makes a QR code to print and a link to send. Anyone who opens it sees what's in there: names, photos, where things are and your notes for guests. Not values, your own notes, serial numbers or files, and they can't change anything.</Trans>
       </p>
       {!target && (
         <fieldset className="flex flex-col gap-2">
@@ -332,7 +332,7 @@ function NewGuestLink({ householdId, target, name, onMade, onClose }: { househol
   );
 }
 
-/** For a collection: what else guests see of each thing. None to start with. */
+/** What else guests see of each thing. None to start with. */
 function DetailChoices({ householdId, collectionId, value, onChange, disabled }: { householdId: string; /** Its things' own details can be shown too. */ collectionId: string | null; value: string[]; onChange: (details: string[]) => void; disabled?: boolean }) {
   const fields = useQuery({ queryKey: ["guest-details", householdId, collectionId], queryFn: () => api.guestDetails(collectionId!), enabled: Boolean(collectionId) });
   const choices = [

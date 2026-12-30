@@ -1237,12 +1237,15 @@ export async function deleteItem(v: Caller, id: string) {
     .update(item)
     .set({ deletedAt: new Date() })
     .where(and(eq(item.id, id), itemScope(v, { gone: "include" })))
-    .returning({ id: item.id, name: item.name, containerItemId: item.containerItemId });
+    .returning({ id: item.id, name: item.name, containerItemId: item.containerItemId, hidden: item.hiddenFromGuests });
   if (!row) throw notFound("Item");
-  // A removed box's contents stay where they are, no longer in a box.
+  // A removed box's contents stay where they are, no longer in a box — and hidden from guests if the box (or one it was
+  // in) hid them: a safe that's removed doesn't put what was in it on a guest link.
+  const above = await boxesAbove(v, row.id);
+  const [hider] = above.length ? await v.db.select({ id: item.id }).from(item).where(and(eq(item.householdId, v.householdId), inList(item.id, above), eq(item.hiddenFromGuests, true))) : [];
   const loose = await v.db
     .update(item)
-    .set({ containerItemId: null })
+    .set({ containerItemId: null, ...((row.hidden || hider) && { hiddenFromGuests: true }) })
     .where(and(itemScope(v), eq(item.containerItemId, row.id)))
     .returning({ id: item.id });
   for (const { id: itemId } of loose) await itemChanged(v, itemId);
