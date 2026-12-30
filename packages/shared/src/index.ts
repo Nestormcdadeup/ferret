@@ -1239,6 +1239,8 @@ export interface ThingCard extends Pick<ItemListing, "id" | "name" | "photoId" |
 
 // ── The dashboard's layout (each person's own) ──────────────────────────────
 export const dashboardLayout = z.object({
+  /** Option to hide the stats cards located above the sections */
+  hideStats: z.boolean().optional(),
   /** Sections in the order they're shown; ones missing (new since) go after, in Ferret's order. */
   order: z.array(z.enum(DASHBOARD_SECTIONS)).max(DASHBOARD_SECTIONS.length),
   hidden: z.array(z.enum(DASHBOARD_SECTIONS)).max(DASHBOARD_SECTIONS.length),
