@@ -130,6 +130,7 @@ export function OverviewSections({ householdId, places }: { householdId: string;
       {isFerretDay() ? <FerretDay /> : <HolidayCard householdId={householdId} />}
       <SetupChecklist householdId={householdId} o={o} />
       {/* Two tiles a row (four on a wide screen), one when large text makes them too narrow (the query is in rem, so it follows text size). */}
+      {!layout.hideStats && (
       <div className="@container">
         <div className="grid grid-cols-1 gap-3 @2xs:grid-cols-2 @4xl:grid-cols-4 sm:gap-4">
           <Stat
@@ -184,7 +185,7 @@ export function OverviewSections({ householdId, places }: { householdId: string;
           )}
         </div>
       </div>
-
+      )}
       {layout.arrange === "chosen" && wide ? (
         // Chosen (Advanced): a full-width section spans the page at its place in the order; the ones between sit in their columns.
         <div className="flex flex-col gap-4">
@@ -272,12 +273,13 @@ function bands(order: DashboardSection[], sides: DashboardLayout["sides"]): Band
 /** This person's layout (GET /dashboard-layout); Ferret's until it's loaded. */
 function useDashboardLayout(householdId: string): DashboardLayout {
   const q = useQuery({ queryKey: ["dashboard-layout", householdId], queryFn: api.dashboardLayout, staleTime: 5 * 60_000 });
-  return q.data ?? { order: [...DASHBOARD_SECTIONS], hidden: [], arrange: "auto", sides: {} };
+  return q.data ?? { hideStats: false, order: [...DASHBOARD_SECTIONS], hidden: [], arrange: "auto", sides: {} };
 }
 
 /** Customize this page: each section shown or hidden, moved up or down. Each person's own, per household. */
 function CustomizeDialog({ householdId, layout, onClose }: { householdId: string; layout: DashboardLayout; onClose: () => void }) {
   const qc = useQueryClient();
+  const [hideStats, setHideStats] = useState(Boolean(layout.hideStats));
   const [order, setOrder] = useState(layout.order);
   const [hidden, setHidden] = useState(new Set(layout.hidden));
   const [arrange, setArrange] = useState(layout.arrange);
@@ -302,9 +304,20 @@ function CustomizeDialog({ householdId, layout, onClose }: { householdId: string
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate({ order, hidden: [...hidden], arrange, sides });
+          save.mutate({ hideStats, order, hidden: [...hidden], arrange, sides });
         }}
       >
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-field border-b border-base-300 px-1 py-1 pb-2 hover:bg-base-200">
+          <input
+            type="checkbox"
+            className="checkbox checkbox-primary"
+            checked={!hideStats}
+            onChange={(e) => setHideStats(!e.target.checked)}
+          />
+          <span className={hideStats ? "text-base-content/70" : "text-base-content"}>
+            <Trans>Summary stats</Trans>
+          </span>
+        </label>
         <p className="text-sm text-base-content/70">
           <Trans>Choose what's on your dashboard and in what order. Only you see it this way.</Trans>
         </p>
