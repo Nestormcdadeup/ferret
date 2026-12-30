@@ -7,7 +7,16 @@ import { and, eq } from "drizzle-orm";
 import { personSetting } from "../db/schema";
 import type { Caller } from "./inventory";
 
-const DEFAULT: DashboardLayout = { hideStats: false, order: [...DASHBOARD_SECTIONS], hidden: [], arrange: "auto", sides: {} };
+/** The default dashboard layout. */
+const DEFAULT: DashboardLayout = {
+  hideRecentlyViewed: false,
+  hideRecentlyAdded: false,
+  hideStats: false,
+  order: [...DASHBOARD_SECTIONS],
+  hidden: [],
+  arrange: "auto",
+  sides: {},
+};
 
 /** A saved layout made whole: every section once, unknown ones dropped, new ones appended. */
 function complete(saved: DashboardLayout | null | undefined): DashboardLayout {
@@ -16,7 +25,15 @@ function complete(saved: DashboardLayout | null | undefined): DashboardLayout {
   const order = [...new Set(saved.order.filter((s) => known.has(s)))];
   for (const s of DASHBOARD_SECTIONS) if (!order.includes(s)) order.push(s);
   const sides = Object.fromEntries(Object.entries(saved.sides ?? {}).filter(([s]) => known.has(s))) as DashboardLayout["sides"];
-  return { hideStats: Boolean(saved.hideStats), order, hidden: [...new Set(saved.hidden.filter((s) => known.has(s)))], arrange: saved.arrange === "chosen" ? "chosen" : "auto", sides };
+  return { 
+    hideRecentlyViewed: Boolean(saved.hideRecentlyViewed),
+    hideRecentlyAdded: Boolean(saved.hideRecentlyAdded),
+    hideStats: Boolean(saved.hideStats),
+    order,
+    hidden: [...new Set(saved.hidden.filter((s) => known.has(s)))],
+    arrange: saved.arrange === "chosen" ? "chosen" : "auto",
+    sides,
+  };
 }
 
 export async function getDashboardLayout(v: Caller): Promise<DashboardLayout> {
