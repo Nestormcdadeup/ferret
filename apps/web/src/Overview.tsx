@@ -102,7 +102,7 @@ export function OverviewSections({ householdId, places }: { householdId: string;
   const layout = useDashboardLayout(householdId);
   const wide = useWide();
   const [customizing, setCustomizing] = useState(false);
-  if (overview.isPending) return <span className="loading loading-spinner text-primary mx-auto my-12" />;
+  if (overview.isPending || !layout) return <span className="loading loading-spinner text-primary mx-auto my-12" />;
   if (overview.isError) return <div className="alert alert-soft alert-error">{overview.error.message}</div>;
   const o = overview.data;
   const soon = o.warranties.filter((w) => w.status === "expiring").length;
@@ -130,61 +130,62 @@ export function OverviewSections({ householdId, places }: { householdId: string;
       {isFerretDay() ? <FerretDay /> : <HolidayCard householdId={householdId} />}
       <SetupChecklist householdId={householdId} o={o} />
       {/* Two tiles a row (four on a wide screen), one when large text makes them too narrow (the query is in rem, so it follows text size). */}
-      <div className="@container">
-        <div className="grid grid-cols-1 gap-3 @2xs:grid-cols-2 @4xl:grid-cols-4 sm:gap-4">
-          <Stat
-            label={t`Worth`}
-            value={money(o.total.valueCents)}
-            note={
-              thisMonth > 0
-                ? t`+${ph({ amount: money(thisMonth) })} this month`
-                : o.total.itemsWithoutValue
-                  ? t`${ph({ itemsWithoutValue: o.total.itemsWithoutValue })} without a value`
-                  : t`Everything valued`
-            }
-            icon="icon-[tabler--coin]"
-            tone="primary"
-            href={BY_VALUE_HREF}
-          />
-          <Stat
-            label={t`Things`}
-            value={o.total.items.toLocaleString()}
-            note={o.locations ? plural(o.locations, { one: "In # place", other: "In # places" }) : t`See them all`}
-            icon="icon-[tabler--box]"
-            tone="success"
-            href={ITEMS_HREF}
-          />
-          <Stat
-            label={t`Maintenance`}
-            value={(o.maintenance.overdue + o.maintenance.due).toLocaleString()}
-            note={o.maintenance.overdue ? t`${ph({ overdue: o.maintenance.overdue })} overdue` : t`Due in 2 weeks`}
-            icon="icon-[tabler--tool]"
-            tone={o.maintenance.overdue ? "warning" : "info"}
-            href={MAINTENANCE_HREF}
-          />
-          {/* Warranties when one's ending; otherwise the shopping list has more to say, if there's anything on it. */}
-          {soon === 0 && o.shopping.count > 0 ? (
+      {!layout.hideStats && (
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-3 @2xs:grid-cols-2 @4xl:grid-cols-4 sm:gap-4">
             <Stat
-              label={t`To buy`}
-              value={o.shopping.count.toLocaleString()}
-              note={o.shopping.out ? t`${ph({ out: o.shopping.out })} run out` : t`Running low`}
-              icon="icon-[tabler--shopping-cart]"
-              tone={o.shopping.out ? "warning" : "info"}
-              href={SHOPPING_HREF}
+              label={t`Worth`}
+              value={money(o.total.valueCents)}
+              note={
+                thisMonth > 0
+                  ? t`+${ph({ amount: money(thisMonth) })} this month`
+                  : o.total.itemsWithoutValue
+                    ? t`${ph({ itemsWithoutValue: o.total.itemsWithoutValue })} without a value`
+                    : t`Everything valued`
+              }
+              icon="icon-[tabler--coin]"
+              tone="primary"
+              href={BY_VALUE_HREF}
             />
-          ) : (
             <Stat
-              label={t`Warranties`}
-              value={soon.toLocaleString()}
-              note={soon ? t`Ending in 60 days` : o.nextWarranty ? t`Next ends ${ph({ date: formatDate(o.nextWarranty.endsOn) })}` : t`None ending soon`}
-              icon="icon-[tabler--shield-check]"
-              tone={soon ? "warning" : "success"}
-              href={WARRANTIES_HREF}
+              label={t`Things`}
+              value={o.total.items.toLocaleString()}
+              note={o.locations ? plural(o.locations, { one: "In # place", other: "In # places" }) : t`See them all`}
+              icon="icon-[tabler--box]"
+              tone="success"
+              href={ITEMS_HREF}
             />
-          )}
+            <Stat
+              label={t`Maintenance`}
+              value={(o.maintenance.overdue + o.maintenance.due).toLocaleString()}
+              note={o.maintenance.overdue ? t`${ph({ overdue: o.maintenance.overdue })} overdue` : t`Due in 2 weeks`}
+              icon="icon-[tabler--tool]"
+              tone={o.maintenance.overdue ? "warning" : "info"}
+              href={MAINTENANCE_HREF}
+            />
+            {/* Warranties when one's ending; otherwise the shopping list has more to say, if there's anything on it. */}
+            {soon === 0 && o.shopping.count > 0 ? (
+              <Stat
+                label={t`To buy`}
+                value={o.shopping.count.toLocaleString()}
+                note={o.shopping.out ? t`${ph({ out: o.shopping.out })} run out` : t`Running low`}
+                icon="icon-[tabler--shopping-cart]"
+                tone={o.shopping.out ? "warning" : "info"}
+                href={SHOPPING_HREF}
+              />
+            ) : (
+              <Stat
+                label={t`Warranties`}
+                value={soon.toLocaleString()}
+                note={soon ? t`Ending in 60 days` : o.nextWarranty ? t`Next ends ${ph({ date: formatDate(o.nextWarranty.endsOn) })}` : t`None ending soon`}
+                icon="icon-[tabler--shield-check]"
+                tone={soon ? "warning" : "success"}
+                href={WARRANTIES_HREF}
+              />
+            )}
+          </div>
         </div>
-      </div>
-
+      )}
       {layout.arrange === "chosen" && wide ? (
         // Chosen (Advanced): a full-width section spans the page at its place in the order; the ones between sit in their columns.
         <div className="flex flex-col gap-4">
@@ -238,6 +239,22 @@ const SECTION_NAMES: Record<DashboardSection, MessageDescriptor> = {
   activity: msg`Recent changes`,
 };
 
+/** What's in a section, under its name in Customize, where the name alone doesn't say. */
+const SECTION_NOTES: Partial<Record<DashboardSection, MessageDescriptor>> = {
+  shopping: msg`What's on the shopping list`,
+  claim: msg`What the insurance report still needs`,
+  tracking: msg`Room reviews, and what may need replacing soon`,
+  worth: msg`Over time, by room or by category`,
+  valuable: msg`The things worth the most`,
+};
+
+/** What's above the sections: shown or hidden, always in this order. */
+const TOP_PARTS: { key: "hideRecentlyViewed" | "hideRecentlyAdded" | "hideStats"; name: MessageDescriptor; note?: MessageDescriptor }[] = [
+  { key: "hideRecentlyViewed", name: msg`Recently viewed` },
+  { key: "hideRecentlyAdded", name: msg`Recently added` },
+  { key: "hideStats", name: msg`Summary cards`, note: msg`Worth, things, maintenance and warranties` },
+];
+
 /** A screen wide enough for two columns (Tailwind's md, 48rem — so large text counts too). */
 function useWide() {
   const query = "(min-width: 48rem)";
@@ -269,15 +286,17 @@ function bands(order: DashboardSection[], sides: DashboardLayout["sides"]): Band
   return out;
 }
 
-/** This person's layout (GET /dashboard-layout); Ferret's until it's loaded. */
-function useDashboardLayout(householdId: string): DashboardLayout {
+/** This person's layout (GET /dashboard-layout). Null while it loads, so what they've hidden doesn't show for a moment; Ferret's if it can't be. */
+function useDashboardLayout(householdId: string): DashboardLayout | null {
   const q = useQuery({ queryKey: ["dashboard-layout", householdId], queryFn: api.dashboardLayout, staleTime: 5 * 60_000 });
-  return q.data ?? { order: [...DASHBOARD_SECTIONS], hidden: [], arrange: "auto", sides: {} };
+  if (q.isPending && !q.failureCount) return null;
+  return q.data ?? { hideRecentlyAdded: false, hideRecentlyViewed: false, hideStats: false, order: [...DASHBOARD_SECTIONS], hidden: [], arrange: "auto", sides: {} };
 }
 
 /** Customize this page: each section shown or hidden, moved up or down. Each person's own, per household. */
 function CustomizeDialog({ householdId, layout, onClose }: { householdId: string; layout: DashboardLayout; onClose: () => void }) {
   const qc = useQueryClient();
+  const [top, setTop] = useState({ hideRecentlyViewed: Boolean(layout.hideRecentlyViewed), hideRecentlyAdded: Boolean(layout.hideRecentlyAdded), hideStats: Boolean(layout.hideStats) });
   const [order, setOrder] = useState(layout.order);
   const [hidden, setHidden] = useState(new Set(layout.hidden));
   const [arrange, setArrange] = useState(layout.arrange);
@@ -302,11 +321,22 @@ function CustomizeDialog({ householdId, layout, onClose }: { householdId: string
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate({ order, hidden: [...hidden], arrange, sides });
+          save.mutate({ ...top, order, hidden: [...hidden], arrange, sides });
         }}
       >
         <p className="text-sm text-base-content/70">
-          <Trans>Choose what's on your dashboard and in what order. Only you see it this way.</Trans>
+          <Trans>Choose what's on your dashboard. Only you see it this way.</Trans>
+        </p>
+        <div className="flex flex-col gap-1 border-b border-base-300 pb-3">
+          {TOP_PARTS.map(({ key, name, note }) => (
+            <label key={key} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-field px-1 py-1 hover:bg-base-200">
+              <input type="checkbox" className="checkbox checkbox-primary" checked={!top[key]} onChange={(e) => setTop({ ...top, [key]: !e.target.checked })} />
+              <PartName name={name} note={note} hidden={top[key]} />
+            </label>
+          ))}
+        </div>
+        <p className="text-sm text-base-content/70">
+          <Trans>The sections below them, in the order you want:</Trans>
         </p>
         <ul className="flex flex-col gap-1">
           {order.map((key, i) => (
@@ -323,7 +353,7 @@ function CustomizeDialog({ householdId, layout, onClose }: { householdId: string
                     setHidden(next);
                   }}
                 />
-                <span className={hidden.has(key) ? "text-base-content/70" : "text-base-content"}>{t(SECTION_NAMES[key])}</span>
+                <PartName name={SECTION_NAMES[key]} note={SECTION_NOTES[key]} hidden={hidden.has(key)} />
               </label>
               {arrange === "chosen" && (
                 <select
@@ -370,7 +400,7 @@ function CustomizeDialog({ householdId, layout, onClose }: { householdId: string
         {save.isError && <p className="text-sm text-error">{save.error.message}</p>}
         <DialogActions>
           <button type="button" className="btn btn-text me-auto" onClick={() => save.mutate(null)} disabled={save.isPending}>
-            <Trans>Back to Ferret's</Trans>
+            <Trans>Default layout</Trans>
           </button>
           <button type="button" className="btn btn-soft" onClick={onClose}>
             <Trans>Cancel</Trans>
@@ -381,6 +411,16 @@ function CustomizeDialog({ householdId, layout, onClose }: { householdId: string
         </DialogActions>
       </form>
     </Modal>
+  );
+}
+
+/** A part of the page in Customize: its name, fainter when it's hidden, and what's in it. */
+function PartName({ name, note, hidden }: { name: MessageDescriptor; note?: MessageDescriptor; hidden: boolean }) {
+  return (
+    <span className="min-w-0">
+      <span className={`block ${hidden ? "text-base-content/70" : "text-base-content"}`}>{t(name)}</span>
+      {note && <span className="block text-sm text-base-content/70">{t(note)}</span>}
+    </span>
   );
 }
 
@@ -506,6 +546,7 @@ const PHOTO_ROW_KEY = "ferret.photo-row";
  * (the container query is in rem, so large text keeps it two).
  */
 export function RecentlyViewed({ householdId }: { householdId: string }) {
+  const layout = useDashboardLayout(householdId);
   const recent = useQuery({ queryKey: ["recently-viewed", householdId], queryFn: () => api.recentlyViewed(10) });
   const row = useRef<HTMLUListElement>(null);
   const [ends, setEnds] = useState({ start: true, end: true });
@@ -524,12 +565,12 @@ export function RecentlyViewed({ householdId }: { householdId: string }) {
   const page = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.9, behavior: "smooth" });
   const overview = useQuery({ queryKey: ["overview", householdId], queryFn: api.overview });
   const [chosen, setChosen] = useState<"viewed" | "added">(() => (localStorage.getItem(PHOTO_ROW_KEY) === "added" ? "added" : "viewed"));
-  const viewed = recent.data?.data ?? [];
-  const added = overview.data?.recentlyAdded ?? [];
-  // Nothing opened yet: what was added, so the row isn't empty.
-  const tab = chosen === "viewed" && !viewed.length ? "added" : chosen;
+  const viewed = layout?.hideRecentlyViewed ? [] : (recent.data?.data ?? []);
+  const added = layout?.hideRecentlyAdded ? [] : (overview.data?.recentlyAdded ?? []);
+  // The other one when there's nothing in it (nothing opened yet) or it's hidden, so the row isn't empty.
+  const tab = chosen === "viewed" ? (viewed.length ? "viewed" : "added") : added.length ? "added" : "viewed";
   const items = tab === "viewed" ? viewed : added;
-  if (!viewed.length && !added.length) return null;
+  if (!layout || (!viewed.length && !added.length)) return null;
   const choose = (next: "viewed" | "added") => {
     localStorage.setItem(PHOTO_ROW_KEY, next);
     setChosen(next);
