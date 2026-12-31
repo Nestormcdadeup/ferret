@@ -1239,7 +1239,7 @@ export interface ThingCard extends Pick<ItemListing, "id" | "name" | "photoId" |
 
 // ── The dashboard's layout (each person's own) ──────────────────────────────
 export const dashboardLayout = z.object({
-  /** Option to hide recently added/viewed and the 4 stats cards located above the main sections */
+  /** What's above the sections, hidden: each tab of the photo row, and the four summary cards. */
   hideRecentlyAdded: z.boolean().optional(),
   hideRecentlyViewed: z.boolean().optional(),
   hideStats: z.boolean().optional(),

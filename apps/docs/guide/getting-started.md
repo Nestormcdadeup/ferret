@@ -52,7 +52,7 @@ device you use). Once a household has 25 things it only shows if you've picked s
   rooms, then the rest. **Worth** shows the value over time, room by room or by category — tap to switch. **Recent
   changes** shows what people changed (**Show Ferret's own** adds what Ferret did itself, like recall checks); a line
   about something deleted since opens Recently deleted. **Customize this page** at the bottom hides sections or moves
-  them — only for you. On a computer Ferret splits them into two even columns; under **Advanced** you can choose
+  them, and can hide **Recently viewed**, **Recently added** and the cards under them — only for you. On a computer Ferret splits them into two even columns; under **Advanced** you can choose
   **Left**, **Right** or **Full width** for each instead (a full-width one spans the page where it is in the list, and
   the ones between sit in their columns). A phone always shows them in the list's order.
 - **Search** and **scan** stay in the top bar as you scroll, on every screen: the search box itself on the home

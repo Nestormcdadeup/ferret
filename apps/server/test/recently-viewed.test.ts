@@ -121,12 +121,16 @@ describe("the dashboard's layout", () => {
     await ann.as("/api/v1/dashboard-layout", { method: "PUT", body: JSON.stringify({ layout: saved }) });
     expect(await layout()).toMatchObject({ order: saved.order, hidden: saved.hidden });
 
+    // What's above the sections can be hidden too; one that isn't sent is shown.
+    await ann.as("/api/v1/dashboard-layout", { method: "PUT", body: JSON.stringify({ layout: { ...saved, hideStats: true, hideRecentlyViewed: true, hideRecentlyAdded: undefined } }) });
+    expect(await layout()).toMatchObject({ hideStats: true, hideRecentlyViewed: true, hideRecentlyAdded: false, hidden: saved.hidden });
+
     const bob = await user("bob");
-    expect((await json<DashboardLayout>(bob.as("/api/v1/dashboard-layout"))).hidden).toEqual([]);
+    expect(await json<DashboardLayout>(bob.as("/api/v1/dashboard-layout"))).toMatchObject({ hidden: [], hideStats: false, hideRecentlyViewed: false });
 
     expect((await ann.as("/api/v1/dashboard-layout", { method: "PUT", body: JSON.stringify({ layout: { order: ["nope"], hidden: [] } }) })).status).toBe(422);
     await ann.as("/api/v1/dashboard-layout", { method: "PUT", body: JSON.stringify({ layout: null }) });
-    expect((await layout()).hidden).toEqual([]);
+    expect(await layout()).toMatchObject({ hidden: [], hideStats: false, hideRecentlyViewed: false });
   });
 
   it("lists what was added last, and the next warranty to end however far off", async () => {

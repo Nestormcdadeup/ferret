@@ -7,7 +7,6 @@ import { and, eq } from "drizzle-orm";
 import { personSetting } from "../db/schema";
 import type { Caller } from "./inventory";
 
-/** The default dashboard layout. */
 const DEFAULT: DashboardLayout = {
   hideRecentlyViewed: false,
   hideRecentlyAdded: false,
@@ -25,7 +24,7 @@ function complete(saved: DashboardLayout | null | undefined): DashboardLayout {
   const order = [...new Set(saved.order.filter((s) => known.has(s)))];
   for (const s of DASHBOARD_SECTIONS) if (!order.includes(s)) order.push(s);
   const sides = Object.fromEntries(Object.entries(saved.sides ?? {}).filter(([s]) => known.has(s))) as DashboardLayout["sides"];
-  return { 
+  return {
     hideRecentlyViewed: Boolean(saved.hideRecentlyViewed),
     hideRecentlyAdded: Boolean(saved.hideRecentlyAdded),
     hideStats: Boolean(saved.hideStats),

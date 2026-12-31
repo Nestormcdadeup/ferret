@@ -102,7 +102,7 @@ export function OverviewSections({ householdId, places }: { householdId: string;
   const layout = useDashboardLayout(householdId);
   const wide = useWide();
   const [customizing, setCustomizing] = useState(false);
-  if (overview.isPending) return <span className="loading loading-spinner text-primary mx-auto my-12" />;
+  if (overview.isPending || !layout) return <span className="loading loading-spinner text-primary mx-auto my-12" />;
   if (overview.isError) return <div className="alert alert-soft alert-error">{overview.error.message}</div>;
   const o = overview.data;
   const soon = o.warranties.filter((w) => w.status === "expiring").length;
@@ -239,17 +239,21 @@ const SECTION_NAMES: Record<DashboardSection, MessageDescriptor> = {
   activity: msg`Recent changes`,
 };
 
-/** Notes under the section names, 
- * Currently used to clarify the Sections Names if they are different from their labels to help confusion */
-const SECTION_LABELS: Partial<Record<DashboardSection, (typeof SECTION_NAMES)[DashboardSection]>> = {
-  shopping: msg`Shopping lists`,
-  warranties: msg`Warranties`,
-  claim: msg`Insurance report`,
-  tracking: msg`Room review`,
-  worth: msg`Graph of value over time`,
-  valuable: msg`Top 5 items by value`,
-  activity: msg`Activity`,
+/** What's in a section, under its name in Customize, where the name alone doesn't say. */
+const SECTION_NOTES: Partial<Record<DashboardSection, MessageDescriptor>> = {
+  shopping: msg`What's on the shopping list`,
+  claim: msg`What the insurance report still needs`,
+  tracking: msg`Room reviews, and what may need replacing soon`,
+  worth: msg`Over time, by room or by category`,
+  valuable: msg`The things worth the most`,
 };
+
+/** What's above the sections: shown or hidden, always in this order. */
+const TOP_PARTS: { key: "hideRecentlyViewed" | "hideRecentlyAdded" | "hideStats"; name: MessageDescriptor; note?: MessageDescriptor }[] = [
+  { key: "hideRecentlyViewed", name: msg`Recently viewed` },
+  { key: "hideRecentlyAdded", name: msg`Recently added` },
+  { key: "hideStats", name: msg`Summary cards`, note: msg`Worth, things, maintenance and warranties` },
+];
 
 /** A screen wide enough for two columns (Tailwind's md, 48rem — so large text counts too). */
 function useWide() {
@@ -282,18 +286,17 @@ function bands(order: DashboardSection[], sides: DashboardLayout["sides"]): Band
   return out;
 }
 
-/** This person's layout (GET /dashboard-layout); Ferret's until it's loaded. */
-function useDashboardLayout(householdId: string): DashboardLayout {
+/** This person's layout (GET /dashboard-layout). Null while it loads, so what they've hidden doesn't show for a moment; Ferret's if it can't be. */
+function useDashboardLayout(householdId: string): DashboardLayout | null {
   const q = useQuery({ queryKey: ["dashboard-layout", householdId], queryFn: api.dashboardLayout, staleTime: 5 * 60_000 });
+  if (q.isPending && !q.failureCount) return null;
   return q.data ?? { hideRecentlyAdded: false, hideRecentlyViewed: false, hideStats: false, order: [...DASHBOARD_SECTIONS], hidden: [], arrange: "auto", sides: {} };
 }
 
 /** Customize this page: each section shown or hidden, moved up or down. Each person's own, per household. */
 function CustomizeDialog({ householdId, layout, onClose }: { householdId: string; layout: DashboardLayout; onClose: () => void }) {
   const qc = useQueryClient();
-  const [hideRecentlyAdded, setHideRecentlyAdded] = useState(Boolean(layout.hideRecentlyAdded));
-  const [hideRecentlyViewed, setHideRecentlyViewed] = useState(Boolean(layout.hideRecentlyViewed));
-  const [hideStats, setHideStats] = useState(Boolean(layout.hideStats));
+  const [top, setTop] = useState({ hideRecentlyViewed: Boolean(layout.hideRecentlyViewed), hideRecentlyAdded: Boolean(layout.hideRecentlyAdded), hideStats: Boolean(layout.hideStats) });
   const [order, setOrder] = useState(layout.order);
   const [hidden, setHidden] = useState(new Set(layout.hidden));
   const [arrange, setArrange] = useState(layout.arrange);
@@ -318,40 +321,22 @@ function CustomizeDialog({ householdId, layout, onClose }: { householdId: string
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate({ hideRecentlyAdded, hideRecentlyViewed, hideStats, order, hidden: [...hidden], arrange, sides });
+          save.mutate({ ...top, order, hidden: [...hidden], arrange, sides });
         }}
       >
-        <p className="text-sm text-base-content/70"> 
-          <Trans>Choose what's on your dashboard before the sections are displayed. Only you see it this way.</Trans>
+        <p className="text-sm text-base-content/70">
+          <Trans>Choose what's on your dashboard. Only you see it this way.</Trans>
         </p>
-        <div className="flex flex-col gap-1 border-b border-base-300 pb-2">
-          {/* Option to hide Recently viewed from the dashboard */}
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-field px-1 py-1 hover:bg-base-200">
-            <input type="checkbox" className="checkbox checkbox-primary" checked={!hideRecentlyViewed} onChange={(e) => setHideRecentlyViewed(!e.target.checked)} />
-            <span className="flex flex-col items-baseline gap-x-2">
-              <span className={hideRecentlyViewed ? "text-base-content/70" : "text-base-content"}><Trans>Recently viewed</Trans></span>
-              {/* <span className="text-sm text-base-content/70"><Trans> Used subtext </Trans></span> */}
-            </span>
-          </label>
-          {/* Option to hide Recently added from the dashboard */}  
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-field px-1 py-1 hover:bg-base-200">
-            <input type="checkbox" className="checkbox checkbox-primary" checked={!hideRecentlyAdded} onChange={(e) => setHideRecentlyAdded(!e.target.checked)} />
-            <span className="flex flex-col items-baseline gap-x-2">
-              <span className={hideRecentlyAdded ? "text-base-content/70" : "text-base-content"}><Trans>Recently added</Trans></span>
-              {/* <span className="text-sm text-base-content/70"><Trans> Used subtext </Trans></span> */}
-            </span>
-          </label>
-          {/* Option to hide Summary stats, The 4 stat cards after recently added/viewed */}
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-field px-1 py-1 hover:bg-base-200">
-            <input type="checkbox" className="checkbox checkbox-primary" checked={!hideStats} onChange={(e) => setHideStats(!e.target.checked)} />
-            <span className="flex flex-col items-baseline gap-x-2">
-              <span className={hideStats ? "text-base-content/70" : "text-base-content"}><Trans>Summary stats</Trans></span>
-              <span className="text-sm text-base-content/70"><Trans> The 4 stat cards after recently added/viewed </Trans></span>
-            </span>
-          </label>
+        <div className="flex flex-col gap-1 border-b border-base-300 pb-3">
+          {TOP_PARTS.map(({ key, name, note }) => (
+            <label key={key} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-field px-1 py-1 hover:bg-base-200">
+              <input type="checkbox" className="checkbox checkbox-primary" checked={!top[key]} onChange={(e) => setTop({ ...top, [key]: !e.target.checked })} />
+              <PartName name={name} note={note} hidden={top[key]} />
+            </label>
+          ))}
         </div>
         <p className="text-sm text-base-content/70">
-          <Trans>Choose what sections your dashboard includes and in what order. Only you see it this way.</Trans>
+          <Trans>The sections below them, in the order you want:</Trans>
         </p>
         <ul className="flex flex-col gap-1">
           {order.map((key, i) => (
@@ -368,16 +353,7 @@ function CustomizeDialog({ householdId, layout, onClose }: { householdId: string
                     setHidden(next);
                   }}
                 />
-                <span className="flex flex-col items-baseline gap-x-2">
-                  <span className={hidden.has(key) ? "text-base-content/70" : "text-base-content"}>
-                    {t(SECTION_NAMES[key])} 
-                  </span>
-                  {SECTION_LABELS[key] && (
-                    <span className="text-sm text-base-content/70">
-                      {t(SECTION_LABELS[key])}
-                    </span>
-                  )}
-                </span>
+                <PartName name={SECTION_NAMES[key]} note={SECTION_NOTES[key]} hidden={hidden.has(key)} />
               </label>
               {arrange === "chosen" && (
                 <select
@@ -424,7 +400,7 @@ function CustomizeDialog({ householdId, layout, onClose }: { householdId: string
         {save.isError && <p className="text-sm text-error">{save.error.message}</p>}
         <DialogActions>
           <button type="button" className="btn btn-text me-auto" onClick={() => save.mutate(null)} disabled={save.isPending}>
-            <Trans>Back to Ferret's default layout</Trans>
+            <Trans>Default layout</Trans>
           </button>
           <button type="button" className="btn btn-soft" onClick={onClose}>
             <Trans>Cancel</Trans>
@@ -435,6 +411,16 @@ function CustomizeDialog({ householdId, layout, onClose }: { householdId: string
         </DialogActions>
       </form>
     </Modal>
+  );
+}
+
+/** A part of the page in Customize: its name, fainter when it's hidden, and what's in it. */
+function PartName({ name, note, hidden }: { name: MessageDescriptor; note?: MessageDescriptor; hidden: boolean }) {
+  return (
+    <span className="min-w-0">
+      <span className={`block ${hidden ? "text-base-content/70" : "text-base-content"}`}>{t(name)}</span>
+      {note && <span className="block text-sm text-base-content/70">{t(note)}</span>}
+    </span>
   );
 }
 
@@ -579,17 +565,12 @@ export function RecentlyViewed({ householdId }: { householdId: string }) {
   const page = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.9, behavior: "smooth" });
   const overview = useQuery({ queryKey: ["overview", householdId], queryFn: api.overview });
   const [chosen, setChosen] = useState<"viewed" | "added">(() => (localStorage.getItem(PHOTO_ROW_KEY) === "added" ? "added" : "viewed"));
-  const viewed = layout.hideRecentlyViewed ? [] : (recent.data?.data ?? []);
-  const added = layout.hideRecentlyAdded ? [] : (overview.data?.recentlyAdded ?? []);
- /**  Fall back to whichever tab still has items (and isn't hidden). */
-  const tab =
-    chosen === "viewed" && !viewed.length
-    ? "added"
-    : chosen === "added" && !added.length
-    ? "viewed"
-    : chosen;
+  const viewed = layout?.hideRecentlyViewed ? [] : (recent.data?.data ?? []);
+  const added = layout?.hideRecentlyAdded ? [] : (overview.data?.recentlyAdded ?? []);
+  // The other one when there's nothing in it (nothing opened yet) or it's hidden, so the row isn't empty.
+  const tab = chosen === "viewed" ? (viewed.length ? "viewed" : "added") : added.length ? "added" : "viewed";
   const items = tab === "viewed" ? viewed : added;
-  if (!viewed.length && !added.length) return null;
+  if (!layout || (!viewed.length && !added.length)) return null;
   const choose = (next: "viewed" | "added") => {
     localStorage.setItem(PHOTO_ROW_KEY, next);
     setChosen(next);
