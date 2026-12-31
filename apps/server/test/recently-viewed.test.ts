@@ -102,7 +102,7 @@ describe("the dashboard's layout", () => {
     const { user } = await setup();
     const ann = await user("ann");
     const layout = async () => json<DashboardLayout>(ann.as("/api/v1/dashboard-layout"));
-    expect(await layout()).toEqual({ order: [...DASHBOARD_SECTIONS], hidden: [], arrange: "auto", sides: {} });
+    expect(await layout()).toEqual({ hideRecentlyAdded: false, hideRecentlyViewed: false, hideStats: false, order: [...DASHBOARD_SECTIONS], hidden: [], arrange: "auto", sides: {} });
 
     const saved = await json<DashboardLayout>(
       ann.as("/api/v1/dashboard-layout", { method: "PUT", body: JSON.stringify({ layout: { order: ["activity", "worth", "activity"], hidden: ["claim"] } }) }),
