@@ -9,7 +9,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { type Choice, ItemPicker, PlacePicker } from "./Combobox";
+import { type Choice, ItemPicker, pickersReady, PlacePicker } from "./Combobox";
 import { HelpLink } from "./HelpLink";
 import { siteOf } from "./Links";
 import { TopBar } from "./Nav";
@@ -314,7 +314,7 @@ export function ShareIn({ householdId, search }: { householdId: string; search: 
                       type="button"
                       className="btn btn-primary"
                       disabled={add.isPending || (mode === "existing" && !item)}
-                      onClick={() => add.mutate()}
+                      onClick={(e) => pickersReady(e.currentTarget) && add.mutate()}
                     >
                       {add.isPending && <span className="loading loading-spinner loading-sm" />}
                       {mode === "read" ? t`Send to the inbox` : mode === "new" ? t`Add it` : item ? t`Add to ${ph({ name: item.label })}` : t`Add to it`}

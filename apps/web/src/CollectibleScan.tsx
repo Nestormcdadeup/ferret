@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { CategoryPicker, flattenCategories, useCategories } from "./Catalog";
 import { useCollections } from "./Collections";
 import { CATALOG_NAMES, CatalogLink, CoinChoice, CollectiblePicture, GRADE_NAMES, KIND_ICONS, KIND_NAMES, RecordCondition, VIDEO_FORMATS, collectibleLine, priceFor, priceSays, priceText, seasonName } from "./Collectibles";
-import { PlacePicker } from "./Combobox";
+import { pickersReady, PlacePicker } from "./Combobox";
 import { HelpLink } from "./HelpLink";
 import { TopBar } from "./Nav";
 import { useTemplates } from "./Templates";
@@ -408,7 +408,7 @@ function Shelf({ householdId, kind, photos, pictures, into }: { householdId: str
               </label>
             )}
             {save.isError && <div className="alert alert-soft alert-error">{save.error.message}</div>}
-            <button type="button" className="btn btn-primary btn-wrap" disabled={!toSave.length || save.isPending} onClick={() => save.mutate()}>
+            <button type="button" className="btn btn-primary btn-wrap" disabled={!toSave.length || save.isPending} onClick={(e) => pickersReady(e.currentTarget) && save.mutate()}>
               {save.isPending ? (
                 <>
                   <span className="loading loading-spinner loading-sm" />

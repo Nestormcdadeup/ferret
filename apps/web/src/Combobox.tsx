@@ -4,9 +4,14 @@
  * (filtered by their path). The chosen id goes in a hidden input named `name`,
  * so forms read it from FormData like any field. FlyonUI input + dropdown menu,
  * opened by React; keyboard: ↑/↓, Enter, Escape.
+ *
+ * What's typed isn't chosen until it's picked, so Save mustn't drop it. While text is left in one, its input is invalid
+ * (`setCustomValidity`), and the browser stops the form's submit for it — no form has to check. `onInvalid` then takes
+ * the one choice with that name and saves, asks (`onUnknown`), or says to pick one. A Save button that isn't its
+ * form's submit calls `pickersReady` first.
  */
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./lib/api";
 import { usePlaces } from "./lib/places";
 import { t, ph } from "@lingui/core/macro";
@@ -20,6 +25,22 @@ export interface Choice {
   image?: string;
   /** Does something new (e.g. "Create …") rather than picking what's there: Enter takes it only once ↑/↓ or the mouse is on it. */
   action?: boolean;
+}
+
+/** The Save button `pickersReady` is checking for, to press again once the picker is settled. */
+let pressed: HTMLElement | null = null;
+
+/**
+ * For a Save button that doesn't submit the pickers' form: false when something typed in one isn't settled yet. The
+ * picker takes it from there, and presses the button again itself. Looks in the button's dialog, else the page.
+ */
+export function pickersReady(button: HTMLElement, within: Element = button.closest('[role="dialog"]') ?? document.body) {
+  pressed = button;
+  try {
+    return [...within.querySelectorAll<HTMLInputElement>("input[data-picker]")].every((input) => input.checkValidity());
+  } finally {
+    pressed = null;
+  }
 }
 
 export function Combobox(props: {
@@ -41,6 +62,10 @@ export function Combobox(props: {
   disabled?: boolean;
   /** Where what's typed can become a name (lib/name-caps.ts). */
   autoCapitalize?: string;
+  /** On Save, what's typed is nobody's name: ask what to do, then `save` (it drops the text). Without it, Save stops and says to pick one. */
+  onUnknown?: (typed: string, save: () => void) => void;
+  /** Not part of what the form saves (it has its own button), so what's typed here never stops Save. */
+  separate?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -48,6 +73,13 @@ export function Combobox(props: {
   const [moved, setActive] = useState<number | null>(null);
   const listId = useId();
   const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  /** Why Save stopped here. */
+  const [problem, setProblem] = useState<string | null>(null);
+  /** Save was pressed while the choices were still loading: what to run once they're here. */
+  const [waiting, setWaiting] = useState<(() => void) | null>(null);
+  /** What was typed is settled: save again. */
+  const [again, setAgain] = useState<(() => void) | null>(null);
   const options: (Choice | null)[] = [...(props.noneLabel && !text ? [null] : []), ...props.choices];
   // The first choice, unless it would make something: a typo and Enter mustn't.
   const active = moved ?? (options[0]?.action ? -1 : 0);
@@ -59,8 +91,68 @@ export function Combobox(props: {
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
+  useLayoutEffect(() => {
+    input.current?.setCustomValidity(text.trim() && !props.separate ? t`Pick one from the list, or clear what you typed.` : "");
+  });
+
+  useEffect(() => {
+    if (!waiting || props.loading) return;
+    setWaiting(null);
+    settle(waiting);
+  });
+
+  useEffect(() => {
+    if (!again) return;
+    setAgain(null);
+    // After every effect of this render: a form's mutation takes the new choice in an effect that runs after this one.
+    setTimeout(again);
+  }, [again]);
+
+  /** Save was pressed with text left here. */
+  function onInvalid(e: React.FormEvent<HTMLInputElement>) {
+    e.preventDefault(); // the browser's own bubble would cover the choices
+    const button = pressed;
+    const form = e.currentTarget.form;
+    if (button) return settle(() => button.click());
+    if (!form) return;
+    const invalid = [...form.elements].filter((el) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement).filter((el) => el.willValidate && !el.validity.valid);
+    // An ordinary field first (the browser shows it), then one picker at a time.
+    if (invalid.some((el) => !el.hasAttribute("data-picker")) || invalid[0] !== e.currentTarget) return;
+    settle(() => form.requestSubmit());
+  }
+
+  function settle(save: () => void) {
+    if (props.loading) return setWaiting(() => save);
+    const typed = text.trim();
+    const same = props.choices.filter((c) => !c.action && c.label.trim().toLowerCase() === typed.toLowerCase());
+    if (same.length === 1) {
+      choose(same[0]!);
+      setAgain(() => save);
+    } else if (!same.length && props.onUnknown) {
+      setOpen(false);
+      props.onUnknown(typed, () => {
+        clear();
+        setAgain(() => save);
+      });
+    } else {
+      setProblem(same.length ? t`More than one is called "${ph({ name: typed })}". Pick the one you mean.` : t`Nothing here is called "${ph({ name: typed })}". Pick one from the list, or clear what you typed.`);
+      setOpen(true);
+      input.current?.focus();
+      input.current?.scrollIntoView({ block: "center" });
+    }
+  }
+
+  function clear() {
+    setText("");
+    setProblem(null);
+    setWaiting(null);
+    props.onQuery("");
+  }
+
   function type(value: string) {
     setText(value);
+    setProblem(null);
+    setWaiting(null);
     setActive(null);
     setOpen(true);
     props.onQuery(value);
@@ -68,8 +160,7 @@ export function Combobox(props: {
 
   function choose(choice: Choice | null) {
     props.onChange(choice);
-    setText("");
-    props.onQuery("");
+    clear();
     setOpen(false);
   }
 
@@ -95,10 +186,15 @@ export function Combobox(props: {
         {props.label}
       </label>
       <input type="hidden" name={props.name} value={props.value?.id ?? ""} />
-      <div className="input">
+      <div className={`input ${problem ? "is-invalid" : ""}`}>
         <span className="icon-[tabler--search] my-auto me-2 size-4 shrink-0 text-base-content/70" />
         <input
+          ref={input}
           id={props.id}
+          data-picker
+          onInvalid={onInvalid}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? `${listId}-problem` : undefined}
           // A chosen value shows as the placeholder (typing searches); in full colour so it reads as chosen.
           className={`grow ${props.value ? "placeholder:text-base-content" : ""}`}
           role="combobox"
@@ -115,13 +211,23 @@ export function Combobox(props: {
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
         />
-        {props.loading && showing && <span className="loading loading-spinner loading-xs my-auto" />}
+        {props.loading && (showing || waiting) && <span className="loading loading-spinner loading-xs my-auto" />}
         {props.value && !text && (
           <button type="button" className="btn btn-text btn-xs btn-circle my-auto" aria-label={t`Clear ${ph({ label: props.label })}`} onClick={() => choose(null)}>
             <span className="icon-[tabler--x] size-4" />
           </button>
         )}
+        {text && !props.disabled && (
+          <button type="button" className="btn btn-text btn-xs btn-circle my-auto" aria-label={t`Clear what you typed`} onClick={() => (clear(), input.current?.focus())}>
+            <span className="icon-[tabler--x] size-4" />
+          </button>
+        )}
       </div>
+      {problem && (
+        <p id={`${listId}-problem`} className="mt-1 text-sm text-error" role="alert">
+          {problem}
+        </p>
+      )}
       {props.value && !showing && props.value.detail && <p className="helper-text truncate">{props.value.detail}</p>}
       {showing && (
         <ul
@@ -197,7 +303,8 @@ export function ItemPicker(props: {
       placeholder={props.boxes ? t`Type to find a box` : t`Type to find an item`}
       choices={choices}
       onQuery={setQuery}
-      loading={results.isFetching}
+      // Still loading until the results are for what's typed now.
+      loading={results.isFetching || q !== query.trim()}
       heading={q ? undefined : t`Recently changed`}
       empty={q ? t`Nothing matches "${q}"` : props.boxes ? t`No boxes yet — mark an item as a box` : t`No items yet`}
     />

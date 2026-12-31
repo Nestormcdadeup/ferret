@@ -123,6 +123,8 @@ export function CategoryPicker(props: { householdId: string; value: string | nul
   const categories = useCategories(props.householdId);
   const canCreate = useCanEdit(props.householdId) && Boolean(props.canCreate);
   const [query, setQuery] = useState("");
+  /** Saving with a name no category has: ask, rather than drop it or make one from a typo. `save` goes on with the save. */
+  const [asking, setAsking] = useState<{ save: () => void } | null>(null);
   const all: Choice[] = flattenCategories(categories.data ?? []).map((c) => ({ id: c.id, label: c.name, detail: c.path }));
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   // The same call the Categories & tags screen's dialog makes; a category made here is top level, with no extra fields.
@@ -158,10 +160,70 @@ export function CategoryPicker(props: { householdId: string; value: string | nul
         onQuery={setQuery}
         autoCapitalize={canCreate ? nameCaps() : undefined}
         disabled={!categories.data || create.isPending}
+        onUnknown={canCreate ? (_, save) => (create.reset(), setAsking({ save })) : undefined}
         empty={all.length ? t`No category matches that` : canCreate ? t`No categories yet — type a name to make one` : t`No categories yet — add them under Categories & tags`}
       />
-      {create.isError && <div className="alert alert-soft alert-error mt-2">{create.error.message}</div>}
+      {create.isError && !asking && <div className="alert alert-soft alert-error mt-2">{create.error.message}</div>}
+      {asking && (
+        <NewCategoryQuestion
+          names={capitalized ? [capitalized, newName] : [newName]}
+          typed={newName}
+          current={all.find((c) => c.id === props.value)?.label}
+          busy={create.isPending}
+          error={create.error?.message}
+          onCreate={(name) =>
+            create.mutate(name, {
+              onSuccess: () => {
+                setAsking(null);
+                asking.save();
+              },
+            })
+          }
+          onSkip={() => {
+            setAsking(null);
+            asking.save();
+          }}
+          onClose={() => {
+            setAsking(null);
+            document.getElementById("item-categoryId")?.focus();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/** Save was pressed with a category's name typed that doesn't exist: make it, save without it, or go back and fix it. */
+function NewCategoryQuestion(props: { names: string[]; typed: string; current?: string; busy: boolean; error?: string; onCreate: (name: string) => void; onSkip: () => void; onClose: () => void }) {
+  return (
+    <Modal id="new-category-question" onClose={props.onClose}>
+      <div className="flex flex-col gap-5">
+        <div className="space-y-1 text-center">
+          <h3 id="new-category-question-title" className="break-words text-2xl font-semibold text-base-content">
+            {t`There's no "${ph({ name: props.typed })}" category yet`}
+          </h3>
+          <p className="text-base-content/80">
+            <Trans>Create it? It starts at the top level, with no extra fields.</Trans>
+          </p>
+        </div>
+        {props.error && <div className="alert alert-soft alert-error">{props.error}</div>}
+        <div className="flex flex-col gap-2">
+          {props.names.map((name, i) => (
+            <button key={name} type="button" className={`btn btn-wrap btn-primary ${i ? "btn-soft" : ""}`} disabled={props.busy} onClick={() => props.onCreate(name)}>
+              {props.busy && !i && <span className="loading loading-spinner loading-sm" />}
+              {t`Create "${ph({ name })}" and save`}
+            </button>
+          ))}
+          <button type="button" className="btn btn-wrap btn-soft" disabled={props.busy} onClick={props.onSkip}>
+            {props.current ? t`Save and keep "${ph({ name: props.current })}"` : t`Save with no category`}
+          </button>
+          {/* Focused, so a second Enter after a typo goes back rather than making a category of it. */}
+          <button type="button" className="btn btn-text" autoFocus disabled={props.busy} onClick={props.onClose}>
+            <Trans>Go back</Trans>
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -623,6 +685,7 @@ function TagDialog(props: { tag: TagSummary; others: TagSummary[]; onClose: () =
               choices={choices}
               onQuery={setQuery}
               empty={t`No tag matches that`}
+              separate
             />
             {into && (
               <button

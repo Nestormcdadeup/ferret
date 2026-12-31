@@ -13,7 +13,7 @@ import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { type Choice, ItemPicker, PlacePicker } from "./Combobox";
+import { type Choice, ItemPicker, pickersReady, PlacePicker } from "./Combobox";
 import { FileThumb } from "./FileThumb";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
@@ -239,7 +239,7 @@ function EntryCard({ entry, householdId, canEdit, onDone }: { entry: InboxEntry;
                 {plural(entry.receipt.lines.length, { one: "Add the thing on it…", other: "Add the # things on it…" })}
               </button>
             ) : (
-              <button type="button" className="btn btn-primary btn-sm" disabled={reading || add.isPending} onClick={() => add.mutate()}>
+              <button type="button" className="btn btn-primary btn-sm" disabled={reading || add.isPending} onClick={(e) => pickersReady(e.currentTarget, e.currentTarget.closest(".card")!) && add.mutate()}>
                 {add.isPending ? <span className="loading loading-spinner loading-xs" /> : <span className="icon-[tabler--plus] size-4" />}
                 <Trans>Add it</Trans>
               </button>

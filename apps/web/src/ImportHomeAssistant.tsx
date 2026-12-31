@@ -11,7 +11,7 @@ import { Steps } from "./Steps";
 import type { HaChange, HaDevice, HaRegistryView, ImportPlace, ImportRow, LocationNode } from "@ferret/shared";
 import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useMemo, useRef, useState } from "react";
-import { PlacePicker } from "./Combobox";
+import { pickersReady, PlacePicker } from "./Combobox";
 import { type ImportPart, ImportStatus, useImportRun } from "./Import";
 import { api } from "./lib/api";
 import { usePlaces } from "./lib/places";
@@ -541,7 +541,7 @@ function Choose({ householdId, view, onBack }: { householdId: string; view: HaRe
           type="button"
           className="btn btn-primary"
           disabled={!places.data || (!summary.length && !changed.length)}
-          onClick={() => run.mutate({ source: "homeassistant", name: "Home Assistant", parts, then: applyChanges })}
+          onClick={(e) => pickersReady(e.currentTarget) && run.mutate({ source: "homeassistant", name: "Home Assistant", parts, then: applyChanges })}
         >
           {summary.length ? t`Import` : t`Done`}
         </button>

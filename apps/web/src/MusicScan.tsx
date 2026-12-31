@@ -9,7 +9,7 @@ import type { BarcodeMatch, ScanCandidate } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { CategoryPicker, flattenCategories, useCategories } from "./Catalog";
-import { PlacePicker } from "./Combobox";
+import { pickersReady, PlacePicker } from "./Combobox";
 import { HelpLink } from "./HelpLink";
 import { TopBar } from "./Nav";
 import { Scanner } from "./Scanner";
@@ -226,7 +226,7 @@ function Crate({ householdId, locationId, categoryId, tag, covers }: { household
               ))}
             </ul>
             {save.isError && <div className="alert alert-soft alert-error">{save.error.message}</div>}
-            <button type="button" className="btn btn-primary btn-wrap" disabled={!toSave.length || save.isPending} onClick={() => save.mutate()}>
+            <button type="button" className="btn btn-primary btn-wrap" disabled={!toSave.length || save.isPending} onClick={(e) => pickersReady(e.currentTarget) && save.mutate()}>
               {save.isPending ? (
                 <>
                   <span className="loading loading-spinner loading-sm" />

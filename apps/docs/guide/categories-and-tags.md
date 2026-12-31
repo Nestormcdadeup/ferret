@@ -13,6 +13,9 @@ their parents' fields too. It can also say how long its things usually last, for
 You can also make one while adding or editing a thing: type a new name under **Category** and choose **Create**. It starts
 at the top level, with no extra fields; move it or give it fields later under **Categories & tags**.
 
+If you save with a new name typed but not picked, Ferret asks first: create the category, save without it, or go back
+and fix a typo. A name you already have is simply used.
+
 A category's page lists what's in it, with its subcategories as tiles — each with a photo of something inside and how
 many things it holds (its own subcategories included).
 

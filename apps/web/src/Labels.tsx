@@ -9,7 +9,7 @@ import type { Label } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { encode } from "uqr";
-import { type Choice, ItemPicker, PlacePicker } from "./Combobox";
+import { type Choice, ItemPicker, pickersReady, PlacePicker } from "./Combobox";
 import { api } from "./lib/api";
 import { NameInput } from "./NameField";
 import { authClient, useCanEdit } from "./lib/auth";
@@ -746,7 +746,7 @@ export function LabelLanding({ code, householdId }: { code: string; householdId:
               type="button"
               className="btn btn-primary"
               disabled={attach.isPending || (mode === "item" && !item) || (mode === "place" && !place)}
-              onClick={() => attach.mutate()}
+              onClick={(e) => pickersReady(e.currentTarget) && attach.mutate()}
             >
               {attach.isPending && <span className="loading loading-spinner loading-sm" />}
               {mode === "box" ? t`Make the box` : t`Put the label on it`}

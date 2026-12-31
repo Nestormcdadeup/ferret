@@ -9,7 +9,7 @@ import type { MaintenanceInput } from "@ferret/shared";
 import { today } from "@ferret/shared/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { PlacePicker } from "./Combobox";
+import { pickersReady, PlacePicker } from "./Combobox";
 import { api } from "./lib/api";
 import { usePlaces } from "./lib/places";
 import { DialogActions, Modal } from "./Modal";
@@ -189,7 +189,7 @@ export function StarterTasksDialog({ householdId, propertyId, onClose }: { house
           <button type="button" className="btn btn-secondary btn-soft" onClick={onClose}>
             {propertyId ? t`Not now` : t`Cancel`}
           </button>
-          <button type="button" className="btn btn-primary" disabled={!ticked.size || add.isPending} onClick={() => add.mutate()}>
+          <button type="button" className="btn btn-primary" disabled={!ticked.size || add.isPending} onClick={(e) => pickersReady(e.currentTarget) && add.mutate()}>
             {add.isPending && <span className="loading loading-spinner loading-sm" />}
             {ticked.size ? plural(ticked.size, { one: "Add # task", other: "Add # tasks" }) : t`Add tasks`}
           </button>

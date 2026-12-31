@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { CategoryPicker, flattenCategories, useCategories } from "./Catalog";
 import { useCollections } from "./Collections";
-import { PlacePicker } from "./Combobox";
+import { pickersReady, PlacePicker } from "./Combobox";
 import { HelpLink } from "./HelpLink";
 import { TopBar } from "./Nav";
 import { CardPicture, cardLine, cardPrice, priceText } from "./Cards";
@@ -363,7 +363,7 @@ function Binder({ householdId, games, photos, covers, into }: { householdId: str
             )}
             {withValues && <p className="text-xs text-base-content/70"><Trans>Prices are for ungraded cards in good condition; a graded card can be worth much more.</Trans></p>}
             {save.isError && <div className="alert alert-soft alert-error">{save.error.message}</div>}
-            <button type="button" className="btn btn-primary btn-wrap" disabled={!toSave.length || save.isPending} onClick={() => save.mutate()}>
+            <button type="button" className="btn btn-primary btn-wrap" disabled={!toSave.length || save.isPending} onClick={(e) => pickersReady(e.currentTarget) && save.mutate()}>
               {save.isPending ? (
                 <>
                   <span className="loading loading-spinner loading-sm" />
