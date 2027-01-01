@@ -5,6 +5,7 @@
  * maintenance dialogs use. Cards and rows follow the FlyonUI patterns used
  * elsewhere (Settings' member rows, the Modal form layout).
  */
+import { EditButton } from "./MoreMenu";
 import { TopBar } from "./Nav";
 import type { Provider, ProviderInput } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -170,10 +171,7 @@ export function ProviderPage({ id, householdId }: { id: string; householdId: str
       action={
         canEdit &&
         p && (
-          <button type="button" className="btn btn-soft btn-primary btn-sm" onClick={() => setEditing(true)}>
-            <span className="icon-[tabler--pencil] size-4" />
-            <Trans>Edit</Trans>
-          </button>
+          <EditButton onClick={() => setEditing(true)} />
         )
       }
     >

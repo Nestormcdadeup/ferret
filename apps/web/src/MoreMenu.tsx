@@ -1,6 +1,18 @@
-/** The ⋯ button and its menu, on a thing's page (ItemMenu.tsx) and a place's (PlaceMenu.tsx). Closes on Escape or a tap elsewhere. */
+/** What's done with a page's own thing, in its top bar: Edit, then the ⋯ button and its menu, on a thing's page (ItemMenu.tsx) and a place's (PlaceMenu.tsx). Closes on Escape or a tap elsewhere. */
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+
+/** Edit, in the same spot on every page that has one: the top bar, before the ⋯. */
+export function EditButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="btn btn-soft btn-primary btn-sm shrink-0" aria-label={t`Edit`} onClick={onClick}>
+      <span className="icon-[tabler--pencil] size-4" />
+      {/* On a phone: the pencil alone (the bar has the bell and account too). */}
+      <span className="max-sm:sr-only"><Trans>Edit</Trans></span>
+    </button>
+  );
+}
 
 export function MoreMenu({ id, className = "", onOpen, children }: { id: string; className?: string; onOpen?: () => void; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);

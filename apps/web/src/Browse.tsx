@@ -204,7 +204,7 @@ export function PlaceTiles({ nodes, title, holder, arranged, canEdit, onArranged
  * A property's page header. With an address: "Open in Maps", and — when the server has an Apple Maps key
  * (`maps`) — a map picture on top (fetched by the server; the dark one in dark mode), which opens Maps too.
  */
-export function PropertyHeader({ property: p, canEdit, maps }: { property: Property; canEdit: boolean; maps: boolean }) {
+export function PropertyHeader({ property: p, maps }: { property: Property; maps: boolean }) {
   const sum = totals(p.locations);
   const addr = fullAddress(p);
   const [mapFailed, setMapFailed] = useState(false);
@@ -249,11 +249,6 @@ export function PropertyHeader({ property: p, canEdit, maps }: { property: Prope
             </a>
           )}
         </div>
-        {canEdit && (
-          <a href={PLACES_HREF} className="btn btn-text btn-sm btn-circle" aria-label={t`Edit ${ph({ name: p.name })}'s rooms`}>
-            <span className="icon-[tabler--pencil] size-4" />
-          </a>
-        )}
       </div>
     </section>
   );

@@ -11,6 +11,7 @@ import { ItemMenu } from "./ItemMenu";
 import { ItemRepairs, OwnershipCard, ReplacedLine } from "./Repairs";
 import { UsageCard } from "./Usage";
 import { ReadingCard } from "./Reading";
+import { EditButton } from "./MoreMenu";
 import { TopBar } from "./Nav";
 import { ItemSearch } from "./ItemSearch";
 import { ITEM_SEARCH_EVENT } from "./Search";
@@ -327,13 +328,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       onSearch={() => window.dispatchEvent(new Event(ITEM_SEARCH_EVENT))}
       action={
         <div className="flex shrink-0 items-center gap-2">
-          {canEdit && (
-            <button type="button" className="btn btn-soft btn-primary btn-sm shrink-0" aria-label={t`Edit`} onClick={() => setEditing(true)}>
-              <span className="icon-[tabler--pencil] size-4" />
-              {/* On a phone: the pencil alone (the bar has the bell and account too). */}
-              <span className="max-sm:sr-only"><Trans>Edit</Trans></span>
-            </button>
-          )}
+          {canEdit && <EditButton onClick={() => setEditing(true)} />}
           <ItemMenu
             item={item.data}
             householdId={householdId}

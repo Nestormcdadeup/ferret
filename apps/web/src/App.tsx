@@ -38,7 +38,7 @@ import { CategoryTiles, categoryIcon, flattenCategories, useCategories } from ".
 import { useAccountLanguage } from "./Language";
 import { LabelBadge } from "./Boxes";
 import { GuestLine } from "./GuestLinks";
-import { PlaceMenu } from "./PlaceMenu";
+import { PlaceMenu, PropertyEdit } from "./PlaceMenu";
 import { AlreadyInFerret, MoveHereButton } from "./MoveHere";
 import { AttentionBell } from "./AttentionBell";
 import { AddFromPhotos } from "./PhotoAdd";
@@ -1194,6 +1194,8 @@ export function Home({ householdName, householdId, view }: { householdName: stri
   const choosing = picking && canEdit && found.length > 0;
   const stillChecking = checking && !checked.data && !checked.isError;
   const property = view.name === "property" ? places.data?.properties.find((p) => p.id === view.id) : undefined;
+  // A place or a property on screen: its Edit is in the top bar.
+  const ownActions = !query && canEdit && Boolean(place || property);
   // New things go where you're looking.
   const addContext: AddContext = { locationId, categoryId, tag, name: place?.node.name ?? kind?.name ?? tag };
   const invalidate = () =>
@@ -1238,12 +1240,13 @@ export function Home({ householdName, householdId, view }: { householdName: stri
 
   return (
     <div className="min-h-dvh bg-base-200">
-      {/* The top bar stays put: the logo, search and scan, the actions. On a phone the search is its own row under the logo. */}
-      <nav ref={measureBar} className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-300 bg-base-100/85 px-4 py-2.5 backdrop-blur-md sm:min-h-16 sm:flex-nowrap">
+      {/* The top bar stays put: the logo, search and scan, the actions. On a phone the search is its own row under the logo
+          (on a tablet too, where a place's Edit and ⋯ are in the bar). */}
+      <nav ref={measureBar} className={`sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-300 bg-base-100/85 px-4 py-2.5 backdrop-blur-md ${ownActions ? "lg:min-h-16 lg:flex-nowrap" : "sm:min-h-16 sm:flex-nowrap"}`}>
         <a href={HOME_HREF} className="tap shrink-0 xl:hidden" aria-label={t`Ferret home`}>
           <Logo className="text-lg text-primary" />
         </a>
-        <div className="order-last w-full min-w-0 sm:order-none sm:mx-auto sm:min-w-32 sm:max-w-2xl sm:flex-1">
+        <div className={`order-last w-full min-w-0 ${ownActions ? "lg:order-none lg:mx-auto lg:min-w-32 lg:max-w-2xl lg:flex-1" : "sm:order-none sm:mx-auto sm:min-w-32 sm:max-w-2xl sm:flex-1"}`}>
           <SearchBox
             householdId={householdId}
             value={search}
@@ -1260,10 +1263,15 @@ export function Home({ householdName, householdId, view }: { householdName: stri
             }
           />
         </div>
-        <div className="ms-auto flex shrink-0 items-center gap-1 sm:ms-0">
+        <div className={`ms-auto flex shrink-0 items-center gap-1 ${ownActions ? "lg:ms-0" : "sm:ms-0"}`}>
           {/* On phones the main places are in the tab bar, and + Add floats above it. */}
           <DesktopLinks route={view.name} />
           <AddButton householdId={householdId} route={view.name} context={addContext} />
+          {/* A place's or a property's own Edit and ⋯, where a thing's page has them. */}
+          {ownActions && place && locationId && (
+            <PlaceMenu key={locationId} tree={places.data} node={place.node} property={place.property} householdId={householdId} onAddFile={() => placeFiles.current?.click()} />
+          )}
+          {ownActions && property && <PropertyEdit key={property.id} property={property} householdId={householdId} />}
           <span className="contents xl:hidden">
             <HouseholdBadge householdName={householdName} householdId={householdId} />
           </span>
@@ -1323,7 +1331,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
         {!query && view.name === "property" && (
           property ? (
             <>
-              <PropertyHeader property={property} canEdit={canEdit} maps={Boolean(places.data?.maps)} />
+              <PropertyHeader property={property} maps={Boolean(places.data?.maps)} />
               {property.locations.length ? (
                 <PlaceTiles key={property.id} nodes={property.locations} title={t`Rooms`} holder={{ propertyId: property.id }} arranged={Boolean(property.placesArranged)} canEdit={canEdit} onArranged={invalidate} />
               ) : (
@@ -1353,7 +1361,6 @@ export function Home({ householdName, householdId, view }: { householdName: stri
                     name={place.node.name}
                     householdId={householdId}
                   />
-                  {canEdit && <PlaceMenu key={view.locationId} tree={places.data} node={place.node} property={place.property} householdId={householdId} onAddFile={() => placeFiles.current?.click()} />}
                 </>
               }
             />

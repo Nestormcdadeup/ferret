@@ -436,7 +436,7 @@ function RowActions({ name, onEdit, onRemove }: { name: string; onEdit: () => vo
   );
 }
 
-function PropertyDialog({ property, onClose, onSaved }: { property?: Property; onClose: () => void; onSaved: (created?: { id: string; type: Property["type"] }) => void }) {
+export function PropertyDialog({ property, onClose, onSaved }: { property?: Property; onClose: () => void; onSaved: (created?: { id: string; type: Property["type"] }) => void }) {
   const d = property?.details;
   const save = useMutation({
     mutationFn: async (input: PropertyInput) => (property ? (await api.updateProperty(property.id, input), null) : { id: (await api.createProperty(input)).id, type: input.type }),

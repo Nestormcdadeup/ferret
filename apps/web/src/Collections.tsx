@@ -26,6 +26,7 @@ import { UpdateCardValues } from "./Cards";
 import { SeriesCard } from "./Series";
 import { useFeatures } from "./lib/features";
 import { DialogActions, Modal } from "./Modal";
+import { EditButton } from "./MoreMenu";
 import { TopBar } from "./Nav";
 import { templateIcon, useTemplates } from "./Templates";
 import { money, currencySymbol, toCents } from "./lib/money";
@@ -202,10 +203,13 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
         actions={
           canEdit &&
           c && (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
-              <span className="icon-[tabler--plus] size-4" />
-              <span className="max-sm:sr-only"><Trans>Add</Trans></span>
-            </button>
+            <>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
+                <span className="icon-[tabler--plus] size-4" />
+                <span className="max-sm:sr-only"><Trans>Add</Trans></span>
+              </button>
+              <EditButton onClick={() => setEditing(true)} />
+            </>
           )
         }
       />
@@ -216,6 +220,10 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
             <div className="card-body gap-3 p-4 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
+                  {/* The top bar has little room for it on a phone. */}
+                  <p className="text-lg font-semibold break-words text-base-content sm:hidden" aria-hidden="true">
+                    {c.name}
+                  </p>
                   <p className="flex items-center gap-2 text-sm text-base-content/70">
                     <span className={`${template ? templateIcon(template) : "icon-[tabler--stack-2]"} size-4`} />
                     {template ? template.name : t`Collection`}
@@ -238,10 +246,6 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
                         </button>
                       </>
                     )}
-                    <button type="button" className="btn btn-soft btn-sm" onClick={() => setEditing(true)}>
-                      <span className="icon-[tabler--pencil] size-4" />
-                      <Trans>Edit</Trans>
-                    </button>
                   </div>
                 )}
               </div>

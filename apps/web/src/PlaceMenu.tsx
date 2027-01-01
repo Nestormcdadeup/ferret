@@ -1,5 +1,5 @@
 /**
- * A place's ⋯ menu, beside its name (writers): what's done with it now and then — rename or move it, add a place inside,
+ * A place's Edit and ⋯ menu, in the top bar (writers): edit or move it; what's done with it now and then — add a place inside,
  * a document or photo, review it, a guest link (owners and admins), remove it. The page keeps what's used all the time.
  */
 import type { LocationNode, PlacesTree } from "@ferret/shared";
@@ -12,8 +12,8 @@ import { api } from "./lib/api";
 import { placesKey, trailTo } from "./lib/places";
 import { placeHref, propertyHref, reviewHref } from "./lib/route";
 import { DialogActions, Modal } from "./Modal";
-import { MenuButton, MenuLine, MoreMenu } from "./MoreMenu";
-import { LocationDialog } from "./Places";
+import { EditButton, MenuButton, MenuLine, MoreMenu } from "./MoreMenu";
+import { LocationDialog, PropertyDialog } from "./Places";
 import { useCanShare } from "./Shares";
 import { useRoomToReview } from "./Tracking";
 
@@ -39,14 +39,12 @@ export function PlaceMenu({
   const close = () => setDialog(null);
   return (
     <>
-      <MoreMenu id="place-menu" className="ms-auto">
+      <EditButton onClick={() => setDialog("edit")} />
+      <MoreMenu id="place-menu">
         {(done) => {
           const show = (d: typeof dialog) => () => (done(), setDialog(d));
           return (
             <>
-              <MenuButton icon="icon-[tabler--pencil]" onClick={show("edit")}>
-                <Trans>Edit or move…</Trans>
-              </MenuButton>
               <MenuButton icon="icon-[tabler--folder-plus]" onClick={show("add")}>
                 <Trans>Add a place inside…</Trans>
               </MenuButton>
@@ -79,6 +77,19 @@ export function PlaceMenu({
       {dialog === "add" && <LocationDialog property={property} parentId={node.id} householdId={householdId} onClose={close} onSaved={saved} />}
       {dialog === "guest" && <GuestLinkDialog householdId={householdId} linkId={null} target={{ locationId: node.id }} name={node.name} onClose={close} />}
       {dialog === "remove" && <RemovePlaceDialog tree={tree} node={node} property={property} onClose={close} onRemoved={saved} />}
+    </>
+  );
+}
+
+/** A property's Edit, in the top bar: its name, kind, address and worth. */
+export function PropertyEdit({ property, householdId }: { property: PlacesTree["properties"][number]; householdId: string }) {
+  const [editing, setEditing] = useState(false);
+  const qc = useQueryClient();
+  const saved = () => void Promise.all([placesKey(householdId), ...["items", "item", "overview"].map((k) => [k, householdId])].map((queryKey) => qc.invalidateQueries({ queryKey })));
+  return (
+    <>
+      <EditButton onClick={() => setEditing(true)} />
+      {editing && <PropertyDialog property={property} onClose={() => setEditing(false)} onSaved={saved} />}
     </>
   );
 }

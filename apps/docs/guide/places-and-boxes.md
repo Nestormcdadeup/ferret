@@ -7,7 +7,7 @@
 
 **Places** holds your **properties** — a home, a cabin, a storage unit — and inside each, rooms and the places in
 them, as deep as you like: *Highland House › Garage › Shelf 2*. Add, rename or move them from **Places**, or
-from the **⋯** menu on a place's own page; a place can be removed once nothing is in it.
+with **Edit** and the **⋯** menu at the top of a place's own page; a place can be removed once nothing is in it.
 
 A property can have its address, the year it was built and what it's worth. With an address, **Open in Maps** shows
 it, and Ferret can show a small map picture (if whoever runs Ferret has set up Apple Maps).
