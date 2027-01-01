@@ -14,7 +14,22 @@ export function EditButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function MoreMenu({ id, className = "", onOpen, children }: { id: string; className?: string; onOpen?: () => void; children: (close: () => void) => ReactNode }) {
+export function MoreMenu({
+  id,
+  className = "",
+  button = { icon: "icon-[tabler--dots] size-5", label: t`More`, className: "btn-soft btn-primary btn-square" },
+  width = "w-72",
+  onOpen,
+  children,
+}: {
+  id: string;
+  className?: string;
+  /** Another button than the ⋯: a + that asks what to add. */
+  button?: { icon: string; label: string; className: string };
+  width?: string;
+  onOpen?: () => void;
+  children: (close: () => void) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -33,17 +48,17 @@ export function MoreMenu({ id, className = "", onOpen, children }: { id: string;
     <div id={id} ref={root} className={`dropdown relative inline-flex ${open ? "open" : ""} ${className}`}>
       <button
         type="button"
-        className="btn btn-soft btn-primary btn-sm btn-square shrink-0"
+        className={`btn btn-sm shrink-0 ${button.className}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={t`More`}
-        title={t`More`}
+        aria-label={button.label}
+        title={button.label}
         onClick={() => (onOpen?.(), setOpen(!open))}
       >
-        <span className="icon-[tabler--dots] size-5 shrink-0" />
+        <span className={`${button.icon} shrink-0`} />
       </button>
       {open && (
-        <ul className="dropdown-menu dropdown-open:opacity-100 absolute end-0 top-full z-30 mt-1 max-h-[80dvh] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto [&_.dropdown-item]:whitespace-normal" role="menu" aria-label={t`More`}>
+        <ul className={`dropdown-menu dropdown-open:opacity-100 absolute end-0 top-full z-30 mt-1 max-h-[80dvh] ${width} max-w-[calc(100vw-2rem)] overflow-y-auto [&_.dropdown-item]:whitespace-normal`} role="menu" aria-label={button.label}>
           {children(() => setOpen(false))}
         </ul>
       )}

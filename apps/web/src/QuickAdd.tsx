@@ -3,12 +3,14 @@
  * sentence (typed, or said aloud where it has speech to text): "DeWalt drill, garage top shelf, bought last March for
  * $129". AI reads it into the fields (server: lib/item-from-text.ts) — places, boxes, categories and tags from the
  * household's own — and everything stays editable here; nothing is added until Add.
+ * Add a box (+ Add, and the + on Places) is the same form for a box, with its kind to choose.
  */
-import type { CustomFieldValues, ItemDraft, ItemInput, ItemTemplate } from "@ferret/shared";
+import type { ContainerType, CustomFieldValues, Item, ItemDraft, ItemInput, ItemTemplate } from "@ferret/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { CustomFieldInputs } from "./Catalog";
 import { PlacePicker } from "./Combobox";
+import { ContainerTypeField } from "./PlaceIcon";
 import { SpeakButton } from "./SpeakButton";
 import { TemplatePicker, useTemplates } from "./Templates";
 import { api } from "./lib/api";
@@ -43,7 +45,24 @@ function extrasOf(d: ItemDraft): Extra[] {
   return out;
 }
 
-export function QuickAdd({ householdId, context, onDone, onBack }: { householdId: string; context: AddContext; onDone: () => void; onBack: () => void }) {
+export function QuickAdd({
+  householdId,
+  context,
+  asBox = false,
+  onDone,
+  onBack,
+  onAdded,
+}: {
+  householdId: string;
+  context: AddContext;
+  /** "Add a box": it is one, so nothing asks, and its kind is. */
+  asBox?: boolean;
+  onDone: () => void;
+  /** To the other ways of adding, when it was one of them. */
+  onBack?: () => void;
+  /** Instead of opening what was added. */
+  onAdded?: (made: Item) => void;
+}) {
   const qc = useQueryClient();
   const features = useFeatures();
   const [place, setPlace] = useState<string | null>(context.locationId ?? null);
@@ -53,7 +72,8 @@ export function QuickAdd({ householdId, context, onDone, onBack }: { householdId
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [value, setValue] = useState("");
-  const [box, setBox] = useState(false);
+  const [box, setBox] = useState(asBox);
+  const [boxType, setBoxType] = useState<ContainerType | null>(null);
   const [words, setWords] = useState("");
   const [extras, setExtras] = useState<Extra[]>([]);
   const [filled, setFilled] = useState(false);
@@ -77,7 +97,8 @@ export function QuickAdd({ householdId, context, onDone, onBack }: { householdId
     onSuccess: async (made) => {
       for (const k of ["items", "places", "overview"]) await qc.invalidateQueries({ queryKey: [k, householdId] });
       onDone();
-      navigateTo(itemHref(made.id));
+      if (onAdded) onAdded(made);
+      else navigateTo(itemHref(made.id));
     },
   });
 
@@ -94,6 +115,7 @@ export function QuickAdd({ householdId, context, onDone, onBack }: { householdId
       brand: brand.trim() || null,
       valueCents: toCents(value),
       isContainer: box,
+      ...(box && { containerType: boxType }),
       // In a box: the box's place is the thing's.
       locationId: extra.containerItemId ? null : place,
       // Left out, a template's category and tags apply (the server fills them in).
@@ -112,7 +134,7 @@ export function QuickAdd({ householdId, context, onDone, onBack }: { householdId
 
   return (
     <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-      {features?.textAi && (
+      {features?.textAi && !asBox && (
         <div className="flex flex-col gap-2 rounded-box bg-base-200 p-3">
           <label className="label-text flex items-center gap-1" htmlFor="quick-words">
             <span className="icon-[tabler--sparkles] size-4 text-primary" />
@@ -151,7 +173,7 @@ export function QuickAdd({ householdId, context, onDone, onBack }: { householdId
       )}
       <div>
         <label className="label-text" htmlFor="quick-name">
-          <Trans>What is it?</Trans>
+          {asBox ? <Trans>Name</Trans> : <Trans>What is it?</Trans>}
         </label>
         <input
           id="quick-name"
@@ -168,7 +190,8 @@ export function QuickAdd({ householdId, context, onDone, onBack }: { householdId
         <NameHint value={name} onUse={setName} />
       </div>
       <PlacePicker householdId={householdId} id="quick-place" name="place" label={t`Where is it?`} value={place} onChange={setPlace} noneLabel={t`Not in a place yet`} />
-      {Boolean(templates.data?.length) && (
+      {box && <ContainerTypeField name={name} value={boxType} onChange={setBoxType} />}
+      {!asBox && Boolean(templates.data?.length) && (
         <TemplatePicker
           householdId={householdId}
           value={template?.id ?? null}
@@ -213,15 +236,23 @@ export function QuickAdd({ householdId, context, onDone, onBack }: { householdId
           </ul>
         </div>
       )}
-      <label className="flex cursor-pointer items-center gap-2">
-        <input type="checkbox" name="box" className="checkbox checkbox-primary" checked={box} onChange={(e) => setBox(e.target.checked)} />
-        <Trans>It's a box (other things go in it)</Trans>
-      </label>
+      {!asBox && (
+        <label className="flex cursor-pointer items-center gap-2">
+          <input type="checkbox" name="box" className="checkbox checkbox-primary" checked={box} onChange={(e) => setBox(e.target.checked)} />
+          <Trans>It's a box (other things go in it)</Trans>
+        </label>
+      )}
       {create.isError && <div className="alert alert-soft alert-error">{create.error.message}</div>}
       <div className="flex flex-wrap justify-between gap-2">
-        <button type="button" className="btn btn-text" onClick={onBack}>
-          <Trans>Other ways</Trans>
-        </button>
+        {onBack ? (
+          <button type="button" className="btn btn-text" onClick={onBack}>
+            <Trans>Other ways</Trans>
+          </button>
+        ) : (
+          <button type="button" className="btn btn-text" onClick={onDone}>
+            <Trans>Cancel</Trans>
+          </button>
+        )}
         <button type="submit" className="btn btn-primary" disabled={create.isPending}>
           {create.isPending && <span className="loading loading-spinner loading-sm" />}
           <Trans>Add</Trans>

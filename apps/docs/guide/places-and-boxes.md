@@ -67,7 +67,8 @@ aren't about one thing.
 
 ## Boxes
 
-A box, bin or case is an item marked **This is a box, bin or case**. Things go *in* a box rather than in a room, and
+Add one with **+ Add → Add a box**, or with the **+** beside a place on **Places**, and choose what kind it is. Something
+already in Ferret becomes one with **Edit → This is a box, bin or case**. Things go *in* a box rather than in a room, and
 they're wherever the box is: move the box to the attic and everything in it moves too.
 
 Box things up from an item's page (choose its box) or from the box (add what's in it).

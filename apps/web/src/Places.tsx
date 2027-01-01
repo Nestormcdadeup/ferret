@@ -15,7 +15,9 @@ import { boxIcon, OwnIconField, PictureField, type Picture, PLACE_TYPES, PlaceIc
 import { SuggestTypesDialog } from "./SuggestTypes";
 import { insideText } from "./lib/words";
 import { filesKey } from "./Files";
+import { MenuButton, MoreMenu } from "./MoreMenu";
 import { NameInput } from "./NameField";
+import { QuickAdd } from "./QuickAdd";
 import { useCanEdit } from "./lib/auth";
 import { PlacePicker } from "./Combobox";
 import { countLabel, findLocation, placesKey, trailTo, usePlaces } from "./lib/places";
@@ -32,6 +34,8 @@ type Property = PlacesTree["properties"][number];
 type Dialog =
   | { kind: "property"; property?: Property }
   | { kind: "location"; property: Property; parentId?: string; location?: LocationNode }
+  /** A box to keep in a place. */
+  | { kind: "box"; location: LocationNode }
   | { kind: "types" }
   | { kind: "starter"; propertyId: string };
 
@@ -195,6 +199,7 @@ export function Places({ householdName, householdId }: { householdName: string; 
                   open={open}
                   onToggle={toggle}
                   onAdd={(parentId) => setDialog({ kind: "location", property: p, parentId })}
+                  onAddBox={(location) => setDialog({ kind: "box", location })}
                   onEdit={(location) => setDialog({ kind: "location", property: p, location })}
                   onRemove={(location) => removeLocation.mutate(location.id)}
                 />
@@ -244,6 +249,11 @@ export function Places({ householdName, householdId }: { householdName: string; 
           }}
         />
       )}
+      {dialog?.kind === "box" && (
+        <Modal id="add-box" title={t`Add a box to ${ph({ place: dialog.location.name })}`} onClose={() => setDialog(null)}>
+          <QuickAdd householdId={householdId} context={{ locationId: dialog.location.id }} asBox onDone={() => setDialog(null)} onAdded={(made) => placed(made.locationId)} />
+        </Modal>
+      )}
       {dialog?.kind === "types" && places.data && <SuggestTypesDialog tree={places.data} householdId={householdId} onClose={() => setDialog(null)} />}
       {dialog?.kind === "starter" && <StarterTasksDialog householdId={householdId} propertyId={dialog.propertyId} onClose={() => setDialog(null)} />}
       {dialog?.kind === "location" && (
@@ -257,6 +267,7 @@ interface TreeProps {
   nodes: LocationNode[];
   householdId: string;
   onAdd: (parentId: string) => void;
+  onAddBox: (location: LocationNode) => void;
   onEdit: (location: LocationNode) => void;
   onRemove: (location: LocationNode) => void;
   canEdit: boolean;
@@ -327,14 +338,18 @@ function Branch({ node: n, arrows, ...props }: TreeProps & { node: LocationNode;
         </a>
         {props.canEdit && (
           <>
-            <button
-              type="button"
-              className="btn btn-text btn-sm btn-circle"
-              aria-label={t`Add a place inside ${ph({ name: n.name })}`}
-              onClick={() => props.onAdd(n.id)}
-            >
-              <span className="icon-[tabler--plus] size-4" />
-            </button>
+            <MoreMenu id={`add-${n.id}`} width="w-44" button={{ icon: "icon-[tabler--plus] size-4", label: t`Add to ${ph({ name: n.name })}`, className: "btn-text btn-circle" }}>
+              {(close) => (
+                <>
+                  <MenuButton icon="icon-[tabler--folder-plus]" onClick={() => (close(), props.onAdd(n.id))}>
+                    <Trans>A place…</Trans>
+                  </MenuButton>
+                  <MenuButton icon="icon-[tabler--package]" onClick={() => (close(), props.onAddBox(n))}>
+                    <Trans>A box…</Trans>
+                  </MenuButton>
+                </>
+              )}
+            </MoreMenu>
             <RowActions name={n.name} onEdit={() => props.onEdit(n)} onRemove={() => props.onRemove(n)} />
           </>
         )}
@@ -579,7 +594,7 @@ export function LocationDialog(props: {
         <DialogHeading
           id="location-dialog"
           title={location ? t`Edit ${ph({ name: location.name })}` : parentName ? t`Add a place in ${parentName}` : t`Add a room to ${ph({ name: property.name })}`}
-          subtitle={t`Rooms, closets, shelves, boxes — as fine as you like`}
+          subtitle={t`Rooms, closets, shelves — as fine as you like`}
         />
         <div className="space-y-4">
           <div>

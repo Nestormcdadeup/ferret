@@ -722,7 +722,7 @@ export function AddFab({ householdId, route, context }: { householdId: string; r
 }
 
 function AddSheet({ householdId, route, context, onClose }: { householdId: string; route: Route["name"]; context: AddContext; onClose: () => void }) {
-  const [typing, setTyping] = useState(false);
+  const [typing, setTyping] = useState<false | "thing" | "box">(false);
   // Opening an item (one photo added) or another screen closes the sheet.
   const page = useRouterState({ select: (s) => s.location.pathname });
   const openedOn = useRef(page);
@@ -753,7 +753,8 @@ function AddSheet({ householdId, route, context, onClose }: { householdId: strin
     />
   ) : null;
   const options: { icon: string; label: string; detail: string; onClick?: () => void; href?: string }[] = [
-    { icon: "icon-[tabler--keyboard]", label: t`Type it in`, detail: t`A name, and whatever else you know`, onClick: () => setTyping(true) },
+    { icon: "icon-[tabler--keyboard]", label: t`Type it in`, detail: t`A name, and whatever else you know`, onClick: () => setTyping("thing") },
+    { icon: "icon-[tabler--package]", label: t`Add a box`, detail: t`A box, bin or toolbox, for other things to go in`, onClick: () => setTyping("box") },
     { icon: "icon-[tabler--barcode]", label: t`Scan a barcode`, detail: t`Ferret looks it up`, onClick: () => (onClose(), requestScan(route, true)) },
     ...(me.data?.features.music
       ? [
@@ -805,9 +806,9 @@ function AddSheet({ householdId, route, context, onClose }: { householdId: strin
     { icon: "icon-[tabler--qrcode]", label: t`Blank QR labels`, detail: t`To stick on boxes as you pack`, href: LABELS_HREF },
   ];
   return (
-    <Modal id="add-sheet" title={context.name ? (typing ? t`Add to ${ph({ place: context.name })}` : t`Add something to ${ph({ place: context.name })}`) : typing ? t`Add` : t`Add something`} onClose={onClose}>
+    <Modal id="add-sheet" title={typing === "box" ? (context.name ? t`Add a box to ${ph({ place: context.name })}` : t`Add a box`) : context.name ? (typing ? t`Add to ${ph({ place: context.name })}` : t`Add something to ${ph({ place: context.name })}`) : typing ? t`Add` : t`Add something`} onClose={onClose}>
       {typing ? (
-        <QuickAdd householdId={householdId} context={context} onDone={onClose} onBack={() => setTyping(false)} />
+        <QuickAdd householdId={householdId} context={context} asBox={typing === "box"} onDone={onClose} onBack={() => setTyping(false)} />
       ) : (
         // FlyonUI's app-grid dropdown (Dashboard Dropdown 14): tiles three across, icon over label.
         <div className="grid grid-cols-3 gap-2">
