@@ -29,10 +29,10 @@ right there, and tap a box to open it. Tapping the name still opens the place.
 
 ### Icons and pictures {#icons}
 
-A place has a door for an icon until you say what it is. Edit it (the pencil on **Places**, or **Edit or move…** in its
-**⋯** menu) and choose under **What it is**: a room, closet, shelf, cabinet, drawer, floor, garage, outside or other.
+A place has a door for an icon until you say what it is. Edit it (the pencil on **Places**, or **Edit** at the top of its page)
+and choose under **What it is**: a room, closet, shelf, cabinet, drawer, workbench, floor, garage, outside or other.
 
-- **Shelves, cabinets and drawers** have two icons: empty, and with something in them. It means Ferret knows of something
+- **Shelves, cabinets, drawers and workbenches** have two icons: empty, and with something in them. It means Ferret knows of something
   there, not that it's full.
 - **Choose another icon** gives one place its own, such as a sofa for the living room or a bed for a bedroom.
 - **Picture** shows a photo instead of the icon. Pick one of the place's photos, or add a new one. Guests see the icon,

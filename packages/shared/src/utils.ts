@@ -8,8 +8,8 @@ export type WarrantyStatus = "active" | "expiring" | "expired";
 // Fixed lists the schemas (index.ts) and the web app's pickers share.
 export const itemConditions = ["new", "excellent", "good", "fair", "poor"] as const;
 export const propertyTypes = ["home", "vacation", "rental", "storage", "vehicle", "other"] as const;
-/** What a place is, for its icon. Storage (shelf, cabinet, drawer) also shows whether anything is in it. */
-export const placeTypes = ["room", "closet", "shelf", "cabinet", "drawer", "floor", "garage", "outside", "other"] as const;
+/** What a place is, for its icon. Storage (shelf, cabinet, drawer, workbench) also shows whether anything is in it. */
+export const placeTypes = ["room", "closet", "shelf", "cabinet", "drawer", "workbench", "floor", "garage", "outside", "other"] as const;
 export type PlaceType = (typeof placeTypes)[number];
 /** What a box is (an item with isContainer), for its icon, which also shows whether anything is in it. */
 export const containerTypes = ["box", "bin", "drawer", "toolbox", "case", "bag", "basket", "suitcase", "fridge", "other"] as const;
@@ -26,6 +26,7 @@ const PLACE_WORDS: [PlaceType, RegExp][] = [
   ["drawer", /\bdrawers?\b/i],
   ["shelf", /\b(shelf|shelves|shelving|bookcase|bookshelf|rack)\b/i],
   ["cabinet", /\b(cabinets?|cupboards?|armoire|hutch|sideboard|credenza)\b/i],
+  ["workbench", /\b(work ?bench(es)?|work ?table)\b/i],
   ["closet", /\b(closets?|wardrobe|pantry)\b/i],
   ["garage", /\b(garage|carport)\b/i],
   ["floor", /\b(floor|upstairs|downstairs|basement|attic|cellar|loft)\b/i],

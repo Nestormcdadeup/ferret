@@ -77,7 +77,7 @@ describe("what a place is", () => {
   });
 
   it("is suggested from its name", () => {
-    expect(["Garage shelf 2", "Hall closet", "Top Drawer", "Basement", "Kitchen", "Bookcase", "Back yard"].map(guessPlaceType)).toEqual(["shelf", "closet", "drawer", "floor", null, "shelf", "outside"]);
+    expect(["Garage shelf 2", "Hall closet", "Top Drawer", "Basement", "Kitchen", "Bookcase", "Back yard", "Workbench", "Workbench shelf"].map(guessPlaceType)).toEqual(["shelf", "closet", "drawer", "floor", null, "shelf", "outside", "workbench", "shelf"]);
     expect(["Blue bin", "Rolling toolbox", "Camping box", "Drill", "Chest freezer", "Suitcase", "Cabin"].map(guessContainerType)).toEqual(["bin", "toolbox", "box", null, "fridge", "suitcase", null]);
   });
 });

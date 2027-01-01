@@ -25,6 +25,7 @@ export const PLACE_TYPES: Record<PlaceType, Look> = {
   shelf: { label: msg`Shelf`, icon: "icon-[ferret--shelf-empty]", used: "icon-[ferret--shelf-used]" },
   cabinet: { label: msg`Cabinet`, icon: "icon-[ferret--cabinet-empty]", used: "icon-[ferret--cabinet-used]" },
   drawer: { label: msg`Drawer`, icon: "icon-[ferret--drawer-empty]", used: "icon-[ferret--drawer-used]" },
+  workbench: { label: msg`Workbench`, icon: "icon-[ferret--workbench-empty]", used: "icon-[ferret--workbench-used]" },
   floor: { label: msg`Floor`, icon: "icon-[tabler--stairs]" },
   garage: { label: msg`Garage`, icon: "icon-[tabler--car-garage]" },
   outside: { label: msg`Outside`, icon: "icon-[tabler--trees]" },
