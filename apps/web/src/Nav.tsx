@@ -541,6 +541,14 @@ export function requestScan(route: Route["name"], adding = false) {
 /** The account menu (App.tsx), handed to every screen's top bar by the screens' layout: below xl it's top right. */
 export const BarAccount = createContext<ReactNode>(null);
 
+/** Keeps `--bar-height` at the top bar's height (two rows on a phone, more with large text), for what sticks under it. */
+export function measureBar(bar: HTMLElement | null) {
+  if (!bar) return;
+  const watch = new ResizeObserver(() => document.documentElement.style.setProperty("--bar-height", `${Math.floor(bar.getBoundingClientRect().height)}px`));
+  watch.observe(bar);
+  return () => watch.disconnect();
+}
+
 /**
  * Every screen's top bar but the home screens' (which have the search box): the screen gives what's its own — where
  * Back goes, its title and help link, its buttons — and the bar adds the rest in the same order everywhere: search and
@@ -579,7 +587,7 @@ export function TopBar({
       <>
         <Title className="sr-only">{title}</Title>
         {(actions || help) && (
-          <nav className={`navbar z-10 justify-end gap-2 px-4 max-sm:px-2 print:hidden ${sticky ? "sticky top-0 border-b border-base-300 bg-base-100/85 backdrop-blur-md" : ""}`}>
+          <nav ref={sticky ? measureBar : undefined} className={`navbar z-10 justify-end gap-2 px-4 max-sm:px-2 print:hidden ${sticky ? "sticky top-0 border-b border-base-300 bg-base-100/85 backdrop-blur-md" : ""}`}>
             {help}
             {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
             <BarBell />
@@ -589,7 +597,7 @@ export function TopBar({
     );
   }
   return (
-    <nav className={`navbar @container z-10 gap-2 px-4 max-sm:px-2 print:hidden ${sticky ? "sticky top-0 border-b border-base-300 bg-base-100/85 backdrop-blur-md" : ""}`}>
+    <nav ref={sticky ? measureBar : undefined} className={`navbar @container z-10 gap-2 px-4 max-sm:px-2 print:hidden ${sticky ? "sticky top-0 border-b border-base-300 bg-base-100/85 backdrop-blur-md" : ""}`}>
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {back && (
           <a

@@ -19,10 +19,11 @@ and so on. **Places** shows the same counts beside each place.
 In a long list, the name of the place or the box, and what it's in, stay at the top while you scroll: *Kept in Rack › Shelf 2*,
 *Inside Rolling toolbox › Top Drawer*. Tap the first name to go up to it.
 
-### Going straight to a box
+### Opening and closing places
 
-On **Places**, a room or shelf with boxes in it has an arrow in front of its name. Tap the arrow to list the boxes kept
-right there, and tap a box to open it. Tapping the name still opens the place.
+On **Places**, anything with places or boxes in it has an arrow in front of its name. Tap the arrow to open it, level by
+level, and again to put it away; tap a place or a box by its name to go to it. **Show all** and **Hide all**, at the top,
+open or close everything at once and stay there while you scroll. What's open stays as you left it, on that device.
 
 ![Places, with the arrow in front of Garage open: Box 1 and Camping bin listed under it, each with its own icon](/screenshots/places-boxes-light.webp){.shot .light-only}
 ![Places, with the arrow in front of Garage open: Box 1 and Camping bin listed under it, each with its own icon](/screenshots/places-boxes-dark.webp){.shot .dark-only}

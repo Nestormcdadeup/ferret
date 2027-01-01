@@ -54,7 +54,7 @@ import { ShareButton } from "./Shares";
 import { RecallAlert } from "./PayOff";
 import { ORIGIN_FILTER, itemOriginList } from "./lib/origin";
 import { foreignMoneyText, useRates } from "./lib/foreign-money";
-import { type AddContext, AddButton, AddFab, BarAccount, DesktopLinks, HouseholdBadge, MenuGroups, Sidebar, switchHousehold, useScanRequests, useSidebarFolded } from "./Nav";
+import { type AddContext, AddButton, AddFab, BarAccount, DesktopLinks, HouseholdBadge, measureBar, MenuGroups, Sidebar, switchHousehold, useScanRequests, useSidebarFolded } from "./Nav";
 import { SearchBox, useSearchDocuments, useSearchHotkeys, useSearchText } from "./Search";
 import { Everything, Pager } from "./Everything";
 import { FolderRow } from "./Folder";
@@ -69,14 +69,6 @@ import { money, rememberedCurrency, toCents, showAmountsIn } from "./lib/money";
 import { t, ph, plural, msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
-
-/** Keeps `--bar-height` at the top bar's height (two rows on a phone, more with large text), for what sticks under it. */
-function measureBar(bar: HTMLElement | null) {
-  if (!bar) return;
-  const watch = new ResizeObserver(() => document.documentElement.style.setProperty("--bar-height", `${Math.floor(bar.getBoundingClientRect().height)}px`));
-  watch.observe(bar);
-  return () => watch.disconnect();
-}
 
 /** What's kept right in a place, to put in order: its boxes and loose things, but not what's in the boxes or on its shelves. */
 function ArrangePlace({ locationId, householdId, arranged, onDone, onCancel }: { locationId: string; householdId: string; arranged: boolean; onDone: () => Promise<void>; onCancel: () => void }) {

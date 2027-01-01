@@ -1,6 +1,6 @@
 /**
  * Places: every property (home, cabin, storage unit…) with its rooms, closets and
- * shelves as a tree. Add, rename, move (inside another location) and remove empty ones;
+ * shelves as a tree that opens and closes level by level. Add, rename, move (inside another location) and remove empty ones;
  * tap a location to see what's kept there. Property cards follow FlyonUI's card
  * pattern; the add/rename dialogs reuse the "Dashboard Modal 14" form layout.
  */
@@ -9,7 +9,7 @@ import { TopBar } from "./Nav";
 import type { LocationNode, PlacesTree, PropertyInput } from "@ferret/shared";
 import { propertyTypes } from "@ferret/shared/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { api } from "./lib/api";
 import { boxIcon, OwnIconField, PictureField, type Picture, PLACE_TYPES, PlaceIcon, placeIcon, PlaceTypeField, savePicture } from "./PlaceIcon";
 import { SuggestTypesDialog } from "./SuggestTypes";
@@ -18,7 +18,7 @@ import { filesKey } from "./Files";
 import { NameInput } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { PlacePicker } from "./Combobox";
-import { countLabel, findLocation, placesKey, usePlaces } from "./lib/places";
+import { countLabel, findLocation, placesKey, trailTo, usePlaces } from "./lib/places";
 import { itemHref, missingHref, placeHref, propertyHref } from "./lib/route";
 import { DialogActions, Modal } from "./Modal";
 import { currencySymbol, toCents, centsToInput } from "./lib/money";
@@ -44,6 +44,33 @@ export const PROPERTY_TYPES: Record<(typeof propertyTypes)[number], { label: Mes
   other: { label: msg`Other`, icon: "icon-[tabler--map-pin]" },
 };
 
+/** A place with something to open: places or boxes in it. */
+const opens = (n: LocationNode) => n.children.length > 0 || n.boxCount > 0;
+const openable = (nodes: LocationNode[]): string[] => nodes.flatMap((n) => (opens(n) ? [n.id, ...openable(n.children)] : []));
+
+/** The places that are open, remembered on this device (so Back, and the next visit, find them as they were). */
+function useOpenPlaces(householdId: string) {
+  const key = `ferret.places-open.${householdId}`;
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+      return new Set(Array.isArray(saved) ? saved : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const change = (ids: Iterable<string>) => {
+    const next = new Set(ids);
+    setOpen(next);
+    try {
+      localStorage.setItem(key, JSON.stringify([...next]));
+    } catch {
+      // Private browsing: until the page closes, then.
+    }
+  };
+  return [open, change] as const;
+}
+
 export function Places({ householdName, householdId }: { householdName: string; householdId: string }) {
   const places = usePlaces(householdId);
   const canEdit = useCanEdit(householdId);
@@ -52,6 +79,15 @@ export function Places({ householdName, householdId }: { householdName: string; 
   const refresh = () => qc.invalidateQueries({ queryKey: placesKey(householdId) });
   const removeLocation = useMutation({ mutationFn: api.deleteLocation, onSuccess: refresh });
   const removeProperty = useMutation({ mutationFn: api.deleteProperty, onSuccess: refresh });
+  const [open, setOpen] = useOpenPlaces(householdId);
+  const all = (places.data?.properties ?? []).flatMap((p) => openable(p.locations));
+  const toggle = (id: string) => setOpen(open.has(id) ? [...open].filter((x) => x !== id) : [...open, id]);
+  // Added or moved into a place: open the way to it, so it's there to see.
+  const placed = (parentId?: string | null) => {
+    void refresh();
+    const way = parentId ? trailTo(places.data, parentId)?.trail : undefined;
+    if (way) setOpen([...open, ...way.map((n) => n.id)]);
+  };
   const removeError = removeLocation.error?.message ?? removeProperty.error?.message;
 
   return (
@@ -111,6 +147,20 @@ export function Places({ householdName, householdId }: { householdName: string; 
           </div>
         )}
 
+        {all.length > 0 && (
+          // Stays under the top bar: closing everything is most wanted a long way down.
+          <div className="sticky top-(--bar-height) z-[5] -mx-4 -my-2 flex justify-end gap-1 bg-base-200/95 px-4 py-1 backdrop-blur-md">
+            <button type="button" className="btn btn-text btn-sm min-h-11" disabled={all.every((id) => open.has(id))} onClick={() => setOpen(all)}>
+              <span className="icon-[tabler--chevrons-down] size-4" />
+              <Trans>Show all</Trans>
+            </button>
+            <button type="button" className="btn btn-text btn-sm min-h-11" disabled={!all.some((id) => open.has(id))} onClick={() => setOpen([])}>
+              <span className="icon-[tabler--chevrons-up] size-4" />
+              <Trans>Hide all</Trans>
+            </button>
+          </div>
+        )}
+
         {places.data?.properties.map((p) => (
           <section key={p.id} className="card" aria-labelledby={`property-${p.id}`}>
             <div className="card-body gap-3 p-4 sm:p-6">
@@ -142,6 +192,8 @@ export function Places({ householdName, householdId }: { householdName: string; 
                   nodes={p.locations}
                   householdId={householdId}
                   canEdit={canEdit}
+                  open={open}
+                  onToggle={toggle}
                   onAdd={(parentId) => setDialog({ kind: "location", property: p, parentId })}
                   onEdit={(location) => setDialog({ kind: "location", property: p, location })}
                   onRemove={(location) => removeLocation.mutate(location.id)}
@@ -195,7 +247,7 @@ export function Places({ householdName, householdId }: { householdName: string; 
       {dialog?.kind === "types" && places.data && <SuggestTypesDialog tree={places.data} householdId={householdId} onClose={() => setDialog(null)} />}
       {dialog?.kind === "starter" && <StarterTasksDialog householdId={householdId} propertyId={dialog.propertyId} onClose={() => setDialog(null)} />}
       {dialog?.kind === "location" && (
-        <LocationDialog {...dialog} householdId={householdId} onClose={() => setDialog(null)} onSaved={refresh} />
+        <LocationDialog {...dialog} householdId={householdId} onClose={() => setDialog(null)} onSaved={placed} />
       )}
     </div>
   );
@@ -208,17 +260,20 @@ interface TreeProps {
   onEdit: (location: LocationNode) => void;
   onRemove: (location: LocationNode) => void;
   canEdit: boolean;
+  /** The places that are open, and opening or closing one. */
+  open: ReadonlySet<string>;
+  onToggle: (id: string) => void;
   nested?: boolean;
   /** Past the arrows of the places around it, when they have any. */
   indent?: string;
 }
 
-/** Nested locations: indented with a guide line, each with its item count and actions, and an arrow where boxes are kept. */
+/** Nested locations: indented with a guide line, each with its item count and actions, and an arrow that opens what's in it. */
 function Tree(props: TreeProps) {
   // Names line up: with an arrow on one, the others keep its room.
-  const arrows = props.nodes.some((n) => n.boxCount > 0);
+  const arrows = props.nodes.some(opens);
   return (
-    <ul className={props.nested ? `${props.indent ?? "ms-4"} border-s border-base-content/15 ps-2` : ""} role={props.nested ? "group" : "tree"}>
+    <ul className={props.nested ? `${props.indent ?? "ms-4"} border-s border-base-content/15 ps-2` : ""}>
       {props.nodes.map((n) => (
         <Branch key={n.id} {...props} node={n} arrows={arrows} />
       ))}
@@ -227,21 +282,26 @@ function Tree(props: TreeProps) {
 }
 
 function Branch({ node: n, arrows, ...props }: TreeProps & { node: LocationNode; arrows: boolean }) {
-  const [open, setOpen] = useState(false); // its boxes; the places in it always show
-  const boxes = useId();
-  const showing = open && n.boxCount > 0;
+  const inside = useId();
+  const showing = opens(n) && props.open.has(n.id);
+  const count = n.totalCount === n.itemCount ? n.totalCount : t`${ph({ totalCount: n.totalCount })} (${ph({ itemCount: n.itemCount })} here)`;
   return (
-    <li role="treeitem" aria-expanded={n.children.length ? true : undefined}>
+    <li>
       <div className="flex items-center gap-1 rounded-field hover:bg-base-200">
-        {n.boxCount > 0 ? (
+        {opens(n) ? (
           <button
             type="button"
             className="btn btn-text btn-sm btn-square shrink-0"
             aria-expanded={showing}
-            aria-controls={showing ? boxes : undefined}
-            aria-label={t`Boxes in ${ph({ name: n.name })}`}
-            title={plural(n.boxCount, { one: "# box here", other: "# boxes here" })}
-            onClick={() => setOpen(!open)}
+            aria-controls={showing ? inside : undefined}
+            aria-label={t`Places and boxes in ${ph({ name: n.name })}`}
+            title={[
+              n.children.length > 0 && plural(n.children.length, { one: "# place here", other: "# places here" }),
+              n.boxCount > 0 && plural(n.boxCount, { one: "# box here", other: "# boxes here" }),
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            onClick={() => props.onToggle(n.id)}
           >
             <span className={`icon-[tabler--chevron-right] size-4 transition-transform ${showing ? "rotate-90" : "rtl:rotate-180"}`} />
           </button>
@@ -250,14 +310,20 @@ function Branch({ node: n, arrows, ...props }: TreeProps & { node: LocationNode;
         )}
         <a href={placeHref(n.id)} className={`flex min-w-0 flex-1 items-center gap-2 py-2 pe-2 ${arrows ? "ps-1" : "ps-2"}`}>
           <PlaceIcon node={n} className="size-5 text-base-content/70" />
-          <span className="truncate text-base-content">{n.name}</span>
-          {n.totalCount > 0 ? (
-            <span className="badge badge-soft badge-primary badge-sm" title={countLabel(n)}>
-              {n.totalCount === n.itemCount ? n.totalCount : t`${ph({ totalCount: n.totalCount })} (${ph({ itemCount: n.itemCount })} here)`}
-            </span>
-          ) : (
-            n.type && PLACE_TYPES[n.type]?.used && <span className="sr-only">{insideText(0)}</span>
-          )}
+          {/* On a phone the count goes under the name, which needs the row's width. */}
+          <span className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2">
+            <span className="truncate text-base-content">{n.name}</span>
+            {n.totalCount > 0 ? (
+              <>
+                <span className="text-xs text-base-content/70 sm:hidden">{count}</span>
+                <span className="badge badge-soft badge-primary badge-sm shrink-0 max-sm:hidden" title={countLabel(n)}>
+                  {count}
+                </span>
+              </>
+            ) : (
+              n.type && PLACE_TYPES[n.type]?.used && <span className="sr-only">{insideText(0)}</span>
+            )}
+          </span>
         </a>
         {props.canEdit && (
           <>
@@ -273,15 +339,23 @@ function Branch({ node: n, arrows, ...props }: TreeProps & { node: LocationNode;
           </>
         )}
       </div>
-      {showing && <BoxesHere id={boxes} node={n} householdId={props.householdId} />}
-      {n.children.length > 0 && <Tree {...props} nodes={n.children} nested indent={arrows ? "ms-7" : "ms-4"} />}
+      {showing && (
+        <div id={inside}>
+          {n.boxCount > 0 && <BoxesHere node={n} householdId={props.householdId} />}
+          {n.children.length > 0 && <Tree {...props} nodes={n.children} nested indent="ms-7" />}
+        </div>
+      )}
     </li>
   );
 }
 
-/** The boxes kept right in a place, each a tap away. One level: what's in a box is on its page. */
-function BoxesHere({ id, node, householdId }: { id: string; node: LocationNode; householdId: string }) {
+/** The boxes kept right in a place, each a tap away. One level: what's in a box is on its page. Asked for once it's near the screen:
+ * with everything open, a big house would ask for every place's at once. */
+function BoxesHere({ node, householdId }: { node: LocationNode; householdId: string }) {
+  const root = useRef<HTMLDivElement>(null);
+  const near = useNear(root);
   const list = useQuery({
+    enabled: near,
     queryKey: ["items", householdId, "boxes-here", node.id],
     // In the order someone arranged them, else by name.
     queryFn: () => api.listItems("", { locationId: node.id, here: true, topLevel: true, boxes: true, limit: 200, ...(!node.thingsArranged && { sort: "name", dir: "asc" }) }),
@@ -290,7 +364,8 @@ function BoxesHere({ id, node, householdId }: { id: string; node: LocationNode; 
   if (!node.thingsArranged) boxes.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })); // Box 2 before Box 10
   const more = (list.data?.total ?? 0) - boxes.length;
   return (
-    <div id={id} className="ms-9 mb-1 rounded-field bg-base-200/60">
+    // While they load, as tall as they'll be: nothing below jumps.
+    <div ref={root} className="ms-9 mb-1 rounded-field bg-base-200/60" style={list.isPending ? { minHeight: `${Math.min(node.boxCount, 200) * 2.75}rem` } : undefined}>
       {list.isPending && <span className="loading loading-spinner loading-sm my-2 text-primary" />}
       {list.isError && <p className="py-2 text-sm text-error">{list.error.message}</p>}
       <ul aria-label={t`Boxes in ${ph({ name: node.name })}`}>
@@ -313,6 +388,18 @@ function BoxesHere({ id, node, householdId }: { id: string; node: LocationNode; 
       </ul>
     </div>
   );
+}
+
+/** Whether it has been near the screen yet. */
+function useNear(ref: RefObject<HTMLElement | null>) {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const watch = new IntersectionObserver((seen) => seen.some((s) => s.isIntersecting) && (setNear(true), watch.disconnect()), { rootMargin: "400px" });
+    watch.observe(ref.current);
+    return () => watch.disconnect();
+  }, [ref]);
+  return near;
 }
 
 /** Rename/move and remove, with the remove confirmed inline (like the API key rows). */
@@ -453,7 +540,8 @@ export function LocationDialog(props: {
   location?: LocationNode;
   householdId: string;
   onClose: () => void;
-  onSaved: () => void;
+  /** With the place it went into, once saved. */
+  onSaved: (parentId?: string | null) => void;
 }) {
   const { property, location, onClose } = props;
   // Moving: anywhere in the same property except inside itself.
@@ -474,8 +562,8 @@ export function LocationDialog(props: {
       await savePicture(id ?? made.current!, location?.photoId ?? null, picture);
     },
     onSuccess: () => onClose(),
-    onSettled: () => {
-      props.onSaved();
+    onSettled: (_, error, input) => {
+      props.onSaved(error ? undefined : input.parentId);
       void qc.invalidateQueries({ queryKey: filesKey(props.householdId) });
     },
   });
