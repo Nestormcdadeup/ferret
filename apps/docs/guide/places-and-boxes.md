@@ -40,7 +40,7 @@ and choose under **What it is**: a room, closet, shelf, cabinet, drawer, workben
   never the picture.
 
 Boxes have kinds too: box, bin, drawer, toolbox, case, bag, basket, suitcase, fridge or freezer. Edit the box and choose
-under **What kind**. A box with a photo shows its photo in lists.
+under **What kind**. A box with a photo shows its photo in lists: add one with **Edit** → **Photos**, or on its page.
 
 ![Editing Workbench shelf: What it is, with Shelf chosen among room, closet, cabinet, drawer and the rest](/screenshots/place-types-light.webp){.shot .light-only}
 ![Editing Workbench shelf: What it is, with Shelf chosen among room, closet, cabinet, drawer and the rest](/screenshots/place-types-dark.webp){.shot .dark-only}

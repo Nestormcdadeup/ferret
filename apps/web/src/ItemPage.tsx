@@ -12,6 +12,7 @@ import { ItemRepairs, OwnershipCard, ReplacedLine } from "./Repairs";
 import { UsageCard } from "./Usage";
 import { ReadingCard } from "./Reading";
 import { EditButton } from "./MoreMenu";
+import { PHOTO_ACCEPT, PickerButton } from "./PickerButton";
 import { TopBar } from "./Nav";
 import { ItemSearch } from "./ItemSearch";
 import { ITEM_SEARCH_EVENT } from "./Search";
@@ -29,7 +30,7 @@ import type {
   WarrantyInput,
 } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ChangeEvent, type DragEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ItemEditor } from "./ItemEditor";
 import { api } from "./lib/api";
 import { keepRecentOfflineSoon } from "./lib/offline-recent";
@@ -85,7 +86,6 @@ import { wasJustScanned } from "./lib/scanned";
  * Types offered by the pickers. HEIC is left out on purpose: iPhone Safari then
  * converts camera-roll photos to JPEG, which every browser can display.
  */
-const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/gif";
 const ANY_ACCEPT = `${PHOTO_ACCEPT},application/pdf`;
 
 interface Upload {
@@ -1142,39 +1142,6 @@ function SectionTitle({ icon, title, count }: { icon: string; title: string; cou
       {title}
       {count > 0 && <span className="badge badge-soft badge-primary badge-sm">{count}</span>}
     </h2>
-  );
-}
-
-/** A button that opens the file picker (or, with `capture`, the camera on phones). */
-function PickerButton(props: {
-  icon: string;
-  label: string;
-  accept: string;
-  capture?: boolean;
-  onFiles: (files: FileList) => void;
-  /** To open it again from elsewhere ("Retake"). */
-  inputRef?: RefObject<HTMLInputElement | null>;
-}) {
-  const own = useRef<HTMLInputElement>(null);
-  const input = props.inputRef ?? own;
-  return (
-    <>
-      <button type="button" className="btn btn-soft btn-primary max-sm:h-auto max-sm:flex-col max-sm:gap-1 max-sm:py-3" onClick={() => input.current?.click()}>
-        <span className={`${props.icon} size-5`} />
-        {props.label}
-      </button>
-      <input
-        ref={input}
-        type="file"
-        hidden
-        accept={props.accept}
-        capture={props.capture ? "environment" : undefined}
-        onChange={(e: ChangeEvent<HTMLInputElement>) => {
-          if (e.target.files?.length) props.onFiles(e.target.files);
-          e.target.value = ""; // allow picking the same file again
-        }}
-      />
-    </>
   );
 }
 

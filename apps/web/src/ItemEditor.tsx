@@ -13,6 +13,7 @@ import { typeInto } from "./lib/name-caps";
 import { NameInput } from "./NameField";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
+import { EditPhotos } from "./EditPhotos";
 import { ReadLabel } from "./ReadLabel";
 import { api } from "./lib/api";
 import { boxIcon, ContainerTypeField, OwnIconField } from "./PlaceIcon";
@@ -73,9 +74,22 @@ export function ItemEditor({
       navigateTo(itemHref(created.id));
     },
   });
+  // Photos picked here go up with Save; one that's in leaves the list, so saving again after a failure sends only the rest.
+  const [newPhotos, setNewPhotos] = useState<File[]>([]);
   const update = useMutation({
-    mutationFn: (patch: ItemPatch) => api.updateItem(item.id, patch),
-    onSuccess: async () => {
+    mutationFn: async (patch: ItemPatch) => {
+      await api.updateItem(item.id, patch);
+      for (const file of newPhotos) {
+        try {
+          await api.uploadAttachment(item.id, file, "photo", () => {});
+        } catch (err) {
+          const reason = (err as Error).message;
+          throw new Error(t`The rest is saved, but a photo wasn't added: ${reason}. Save tries it again.`);
+        }
+        setNewPhotos((list) => list.filter((f) => f !== file));
+      }
+    },
+    onSettled: async (_, error) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["item", householdId, item.id] }),
         qc.invalidateQueries({ queryKey: ["items", householdId] }),
@@ -84,8 +98,9 @@ export function ItemEditor({
         qc.invalidateQueries({ queryKey: ["tags", householdId] }),
         qc.invalidateQueries({ queryKey: ["overview", householdId] }),
         qc.invalidateQueries({ queryKey: ["attention", householdId] }),
+        qc.invalidateQueries({ queryKey: ["attachments", householdId, item.id] }),
       ]);
-      onClose();
+      if (!error) onClose();
     },
   });
   const save = copy ? add : update;
@@ -263,6 +278,7 @@ export function ItemEditor({
             </label>
             <NameInput id="item-name" defaultValue={item.name} required autoFocus maxLength={200} />
           </div>
+          {!copy && <EditPhotos itemId={item.id} householdId={householdId} added={newPhotos} onChange={setNewPhotos} busy={update.isPending} />}
 
           <ItemPicker
             householdId={householdId}
