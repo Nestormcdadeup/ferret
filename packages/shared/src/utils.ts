@@ -8,6 +8,44 @@ export type WarrantyStatus = "active" | "expiring" | "expired";
 // Fixed lists the schemas (index.ts) and the web app's pickers share.
 export const itemConditions = ["new", "excellent", "good", "fair", "poor"] as const;
 export const propertyTypes = ["home", "vacation", "rental", "storage", "vehicle", "other"] as const;
+/** What a place is, for its icon. Storage (shelf, cabinet, drawer) also shows whether anything is in it. */
+export const placeTypes = ["room", "closet", "shelf", "cabinet", "drawer", "floor", "garage", "outside", "other"] as const;
+export type PlaceType = (typeof placeTypes)[number];
+/** What a box is (an item with isContainer), for its icon, which also shows whether anything is in it. */
+export const containerTypes = ["box", "bin", "drawer", "toolbox", "case", "bag", "basket", "suitcase", "fridge", "other"] as const;
+export type ContainerType = (typeof containerTypes)[number];
+/** Icons a person can choose for one place or box instead of its type's. */
+export const placeIcons = [
+  "sofa", "bed", "bath", "kitchen", "laundry", "desk", "tv", "nursery", "gym", "books", "workshop",
+  "bike", "music", "art", "plants", "camping", "pool", "grill", "armchair", "basement", "warehouse",
+] as const;
+export type PlaceIconName = (typeof placeIcons)[number];
+
+/** Words in a name that say what it is, the most telling first: "Garage shelf 2" is a shelf. English only. */
+const PLACE_WORDS: [PlaceType, RegExp][] = [
+  ["drawer", /\bdrawers?\b/i],
+  ["shelf", /\b(shelf|shelves|shelving|bookcase|bookshelf|rack)\b/i],
+  ["cabinet", /\b(cabinets?|cupboards?|armoire|hutch|sideboard|credenza)\b/i],
+  ["closet", /\b(closets?|wardrobe|pantry)\b/i],
+  ["garage", /\b(garage|carport)\b/i],
+  ["floor", /\b(floor|upstairs|downstairs|basement|attic|cellar|loft)\b/i],
+  ["outside", /\b(outside|outdoors?|yard|backyard|garden|patio|deck|porch|balcony|driveway)\b/i],
+];
+const CONTAINER_WORDS: [ContainerType, RegExp][] = [
+  ["toolbox", /\b(tool ?box|tool ?chest)\b/i],
+  ["drawer", /\bdrawers?\b/i],
+  ["suitcase", /\b(suitcases?|luggage|carry-?on)\b/i],
+  ["fridge", /\b(fridge|refrigerator|freezer)\b/i],
+  ["basket", /\b(baskets?|hamper)\b/i],
+  ["bag", /\b(bags?|backpack|duffel|pouch|sack)\b/i],
+  ["case", /\b(cases?|briefcase)\b/i],
+  ["bin", /\b(bins?|totes?|tubs?|buckets?)\b/i],
+  ["box", /\b(box(es)?|cartons?|crates?)\b/i],
+];
+/** What a place's or a box's name says it is, to suggest (never set by itself); null when it doesn't say. */
+export const guessPlaceType = (name: string) => PLACE_WORDS.find(([, words]) => words.test(name))?.[0] ?? null;
+export const guessContainerType = (name: string) => CONTAINER_WORDS.find(([, words]) => words.test(name))?.[0] ?? null;
+
 /** Whether a time zone name exists (e.g. "America/Denver"). */
 export function isTimeZone(name: string) {
   try {

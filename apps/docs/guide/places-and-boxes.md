@@ -19,6 +19,24 @@ and so on. **Places** shows the same counts beside each place.
 In a long list, the name of the place or the box, and what it's in, stay at the top while you scroll: *Kept in Rack › Shelf 2*,
 *Inside Rolling toolbox › Top Drawer*. Tap the first name to go up to it.
 
+### Icons and pictures {#icons}
+
+A place has a door for an icon until you say what it is. Edit it (the pencil on **Places**, or **Edit or move…** in its
+**⋯** menu) and choose under **What it is**: a room, closet, shelf, cabinet, drawer, floor, garage, outside or other.
+
+- **Shelves, cabinets and drawers** have two icons: empty, and with something in them. It means Ferret knows of something
+  there, not that it's full.
+- **Choose another icon** gives one place its own, such as a sofa for the living room or a bed for a bedroom.
+- **Picture** shows a photo instead of the icon. Pick one of the place's photos, or add a new one. Guests see the icon,
+  never the picture.
+
+Boxes have kinds too: box, bin, drawer, toolbox, case, bag, basket, suitcase, fridge or freezer. Edit the box and choose
+under **What kind**. A box with a photo shows its photo in lists.
+
+To do many at once, tap **Set types from names** at the bottom of **Places**. Ferret lists the places and boxes whose names
+say what they are (*Shelf 2*, *Blue bin*). Untick any that are wrong, then set the rest. It reads English names only, and
+nothing changes until you tap.
+
 ### Documents and photos of a place {#files}
 
 ![The living room's page: Documents & photos with paint-colours.pdf, above the things in the room](/screenshots/place-files-light.webp){.shot .light-only}

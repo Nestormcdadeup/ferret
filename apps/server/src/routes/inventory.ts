@@ -63,7 +63,7 @@ import { itemExport, itemPdf, itemSheet } from "../lib/item-sheet";
 import { roomScansAvailable } from "../lib/room-scans";
 import { itemChanged, logActivity, withStatus } from "../lib/inventory";
 import { categoryDescendants, findTag } from "../lib/catalog";
-import { addAttachment, analyzeAgain, attachmentFields, listFiles, removeFile, searchFiles, setMainPhoto } from "../lib/attachments";
+import { addAttachment, analyzeAgain, attachmentFields, listFiles, removeFile, searchFiles, setMainPhoto, unsetMainPhoto } from "../lib/attachments";
 import { sniffContentType } from "../lib/sniff";
 import { isServerAdmin } from "../lib/server-admin";
 import { itemHistory } from "../lib/history";
@@ -562,8 +562,12 @@ inventory.post("/attachments", requireWriter, uploadLimit, async (c) => {
   return c.json(row, 201);
 });
 
-/** Makes a photo its item's main photo: its picture in lists, first on its page. */
+/** Makes a photo its item's main photo (its picture in lists, first on its page), or its place's picture; and not any more. */
 inventory.post("/attachments/:id/main", requireWriter, async (c) => c.json(await setMainPhoto(callerOf(c), c.req.param("id"))));
+inventory.delete("/attachments/:id/main", requireWriter, async (c) => {
+  await unsetMainPhoto(callerOf(c), c.req.param("id"));
+  return c.body(null, 204);
+});
 
 inventory.get("/attachments/:id/content", (c) => serveAttachment(c, "original"));
 /** The small WebP for grids; falls back to the original when no thumbnail could be made. */

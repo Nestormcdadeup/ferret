@@ -1235,14 +1235,14 @@ function buildServer(v: McpCaller) {
       run(async () => {
         if (id) {
           const updated = await svc.updateLocation(v, id, parseAs(locationPatch, fields, "change a location"));
-          return compact({ id: updated.id, name: updated.name, path: (await svc.locationPaths(v)).get(updated.id), notes: updated.notes });
+          return compact({ id: updated.id, name: updated.name, path: (await svc.locationPaths(v)).get(updated.id), type: updated.type, icon: updated.icon, notes: updated.notes });
         }
         const property = propertyId ?? (await onlyProperty(v));
         const created = await svc.createLocation(v, parseAs(locationInput, { ...fields, propertyId: property }, "add a location"));
         const nested = [];
         for (const name of children) nested.push(await svc.createLocation(v, { propertyId: property, parentId: created.id, name }));
         const paths = await svc.locationPaths(v);
-        return compact({ id: created.id, path: paths.get(created.id), children: nested.length ? nested.map((l) => ({ id: l.id, path: paths.get(l.id) })) : undefined });
+        return compact({ id: created.id, path: paths.get(created.id), type: created.type, icon: created.icon, children: nested.length ? nested.map((l) => ({ id: l.id, path: paths.get(l.id) })) : undefined });
       }),
   );
 

@@ -224,7 +224,8 @@ export async function updateLocation(v: Caller, id: string, input: LocationPatch
     if (subtree.includes(input.parentId)) throw new HTTPException(422, { message: "A location can't go inside itself" });
   }
   const [row] = await v.db.update(location).set(input).where(locationIn(v, id)).returning();
-  await reindexItemsIn(v, subtree);
+  // Its type and icon aren't in what search reads.
+  if (row!.name !== current.name || row!.parentId !== current.parentId) await reindexItemsIn(v, subtree);
   return row!;
 }
 
@@ -273,9 +274,19 @@ export async function descendants(v: Caller, id: string) {
   return ids;
 }
 
+/** Each place's picture: the photo of it someone chose (setMainPhoto). Its other photos are papers of it, not its picture. */
+async function placePictures(v: Caller) {
+  const rows = await v.db
+    .select({ id: attachment.id, locationId: attachment.locationId })
+    .from(attachment)
+    .where(and(eq(attachment.householdId, v.householdId), isNotNull(attachment.locationId), isNotNull(attachment.mainAt), eq(attachment.kind, "photo"), isNull(attachment.deletedAt)))
+    .orderBy(attachment.mainAt);
+  return new Map(rows.map((r) => [r.locationId!, r.id])); // the last chosen wins
+}
+
 /** Every property with its locations as a tree, and how many items each holds. */
 export async function locationTree(v: Caller): Promise<PlacesTree> {
-  const [properties, locations, counts] = await Promise.all([
+  const [properties, locations, counts, pictures] = await Promise.all([
     listProperties(v),
     listLocations(v),
     v.db
@@ -287,6 +298,7 @@ export async function locationTree(v: Caller): Promise<PlacesTree> {
       .from(item)
       .where(itemScope(v))
       .groupBy(item.locationId),
+    placePictures(v),
   ]);
   const itemsAt = new Map(counts.map((r) => [r.locationId, r.n]));
   const valueAt = new Map(counts.map((r) => [r.locationId, Number(r.cents)]));
@@ -308,6 +320,9 @@ export async function locationTree(v: Caller): Promise<PlacesTree> {
         totalCount: children.reduce((n, c) => n + c.totalCount, itemCount),
         totalValueCents: children.reduce((n, c) => n + c.totalValueCents, valueCents),
         children,
+        ...(l.type && { type: l.type }),
+        ...(l.icon && { icon: l.icon }),
+        ...(pictures.has(l.id) && { photoId: pictures.get(l.id)! }),
         ...(l.placesOrder && { placesArranged: true as const }),
         ...(l.contentsOrder && { thingsArranged: true as const }),
       };
@@ -964,7 +979,8 @@ export async function createItem(v: Caller, given: ItemInput, found?: { roomScan
     ? { ...given, categoryId: given.categoryId === undefined ? template.categoryId : given.categoryId, tags: given.tags.length ? given.tags : (template.tags ?? []) }
     : given;
   const placed = await placement(v, input);
-  const { tags, origin, copyFilesFrom, ...fields } = input;
+  const { tags, origin, copyFilesFrom, ...rest } = input;
+  const fields = { ...rest, ...boxKind(rest, false) };
   const sharing = copyFilesFrom ? await filesToCopy(v, copyFilesFrom.itemId, copyFilesFrom.kinds) : [];
   const from = found ? { ...originOf(v, "roomscan"), roomScanId: found.roomScanId } : originOf(v, origin);
   const [row] = await v.db
@@ -984,6 +1000,11 @@ export async function createItem(v: Caller, given: ItemInput, found?: { roomScan
   await queueProductLookup(v, row!.barcode);
   if (row!.containerItemId) await itemChanged(v, row!.containerItemId); // the box's contents changed
   return getItem(v, row!.id);
+}
+
+/** Only a box has a kind and an icon of its own: they go when it stops being one. */
+function boxKind(input: Pick<ItemPatch, "isContainer" | "containerType" | "containerIcon">, was: boolean): Pick<ItemPatch, "containerType" | "containerIcon"> {
+  return (input.isContainer ?? was) ? {} : { containerType: null, containerIcon: null };
 }
 
 /** Words for what happened to something ("Sold Kayak"), for its history. */
@@ -1037,7 +1058,8 @@ export async function updateItem(
   if (disposal.gone && current.isContainer && (await insideOf(v, id)).length) {
     throw new HTTPException(409, { message: `Take the things out of ${current.name} first` });
   }
-  const { tags, ...fields } = input;
+  const { tags, ...rest } = input;
+  const fields = { ...rest, ...boxKind(rest, current.isContainer) };
   const tagsBefore = tags ? ((await tagsOf(v, [id])).get(id) ?? []) : [];
   // What the AI filled in keeps its mark until a person changes it (or confirms it).
   const marks = opts.aiFills
@@ -1149,6 +1171,8 @@ async function describeChanges(
   if ((was.minQuantity ?? null) !== (now.minQuantity ?? null)) out.push(now.minQuantity == null ? "no minimum kept" : `keep at least ${now.minQuantity}`);
   if ((was.usageUnit ?? null) !== (now.usageUnit ?? null)) out.push(now.usageUnit ? `counts ${now.usageUnit}` : "doesn't count use any more");
   if (was.isContainer !== now.isContainer) out.push(now.isContainer ? "now a box" : "no longer a box");
+  if (now.isContainer && was.containerType !== now.containerType) out.push(now.containerType ? `marked as a ${now.containerType === "other" ? "box of another kind" : now.containerType}` : "no longer a certain kind of box");
+  if (now.isContainer && was.containerIcon !== now.containerIcon) out.push(now.containerIcon ? "icon chosen" : "chosen icon removed");
   if (was.categoryId !== now.categoryId) {
     const info = await categoryInfo(v);
     const name = (cid: string | null) => (cid ? (info.get(cid)?.path ?? "a removed category") : "none");

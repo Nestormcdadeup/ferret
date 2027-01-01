@@ -28,6 +28,12 @@ import {
   DASHBOARD_SECTIONS,
   DASHBOARD_SIDES,
   SETUP_GOALS,
+  type ContainerType,
+  containerTypes,
+  type PlaceIconName,
+  placeIcons,
+  type PlaceType,
+  placeTypes,
   type SetupGoal,
 } from "./utils";
 
@@ -62,7 +68,8 @@ export const locationInput = z.object({
   propertyId: z.string().min(1).describe("The property it's in, from list_locations"),
   parentId: z.string().min(1).optional().nullable().describe("The location it's inside (a shelf in a closet), from list_locations; null: directly in the property"),
   name: z.string().trim().min(1).max(120).describe('What the household calls it: "Garage", "Hall closet", "Top shelf"'),
-  icon: optionalText(64).describe("An icon name for the app (optional)"),
+  type: z.enum(placeTypes).optional().nullable().describe("What it is, for its icon in the app (null: not said, shown as a door)"),
+  icon: z.enum(placeIcons).optional().nullable().describe("An icon of its own in the app instead of its type's: a sofa for the living room (null: its type's)"),
   notes: optionalText(5000).describe("Anything else worth keeping about it"),
 });
 export type LocationInput = z.infer<typeof locationInput>;
@@ -275,6 +282,8 @@ const itemFields = z.object({
   hiddenFromGuests: z.boolean().describe("Left out of what guest links show (a safe in the garage); a hidden box hides what's in it too"),
   guestNote: optionalText(500).describe("For whoever opens a guest link that shows it (\"the 10 mm is missing\"): anyone with the link can read it, unlike notes"),
   isContainer: z.boolean().describe("A box, bin or case that holds other items (they set containerItemId to it)"),
+  containerType: z.enum(containerTypes).optional().nullable().describe("For a box (isContainer): what kind, for its icon in the app (null: not said)"),
+  containerIcon: z.enum(placeIcons).optional().nullable().describe("For a box (isContainer): an icon of its own in the app instead of its kind's (null: its kind's)"),
   locationId: z.string().min(1).optional().nullable().describe("Where it's kept: a location id from list_locations (null: nowhere in particular)"),
   containerItemId: z.string().min(1).optional().nullable().describe("The box it's in: an item id with isContainer; it's then wherever the box is"),
   partOfItemId: z
@@ -1111,6 +1120,11 @@ export interface LocationNode {
   /** What all of those are worth, in cents. */
   totalValueCents: number;
   children: LocationNode[];
+  /** What it is, and an icon chosen for it, for how it's shown (lib/place-icon.ts in the web app). */
+  type?: PlaceType;
+  icon?: PlaceIconName;
+  /** The photo of it chosen as its picture (`/attachments/:id/thumbnail`). */
+  photoId?: string;
   /** Someone put its places, or the things kept right here, in an order of their own. */
   placesArranged?: true;
   thingsArranged?: true;
@@ -2839,7 +2853,7 @@ export interface GuestView {
   /** A box's page: the box's own note for guests. */
   note?: string;
   /** The places in it that hold something, to go through level by level. Left out for a collection: one list. */
-  places?: { id: string; name: string; /** The place it's in; null at the top. */ in: string | null }[];
+  places?: { id: string; name: string; type?: PlaceType; icon?: PlaceIconName; /** The place it's in; null at the top. */ in: string | null }[];
   things: {
     id: string;
     name: string;
@@ -2847,6 +2861,8 @@ export interface GuestView {
     in?: string | null;
     /** A box: what's in it are the things whose `in` it is. */
     box?: boolean;
+    containerType?: ContainerType;
+    containerIcon?: PlaceIconName;
     /** From the link's area inwards: "Cabinet › Drawer 2 › Red box"; null when it has no place. */
     where: string | null;
     photoId: string | null;

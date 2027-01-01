@@ -9,6 +9,7 @@ import type { ItemListing, ScanCandidate } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "./lib/api";
+import { thingIcon } from "./PlaceIcon";
 import { Scanner } from "./Scanner";
 import { useDebounced } from "./Combobox";
 import { useFeedback } from "./ScanSession";
@@ -254,7 +255,7 @@ export function AlreadyInFerret({ householdId, text, target, onMoved }: { househ
                   <img src={api.thumbnailUrl(it.photoId)} alt="" loading="lazy" className="size-10 shrink-0 rounded-field object-cover" />
                 ) : (
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-base-200 text-base-content/40">
-                    <span className={`${it.isContainer ? "icon-[tabler--package]" : "icon-[tabler--box]"} size-5`} />
+                    <span className={`${thingIcon(it)} size-5`} />
                   </span>
                 )}
                 <span className="min-w-0 flex-1">

@@ -6,6 +6,7 @@ import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { api } from "./lib/api";
 
 export function ArrangeButton({ onClick }: { onClick: () => void }) {
   return (
@@ -20,6 +21,8 @@ export interface Arranged {
   id: string;
   name: string;
   icon: string;
+  /** Its picture, shown instead of the icon. */
+  photoId?: string;
 }
 
 /** Box 2 before Box 10. */
@@ -78,7 +81,7 @@ export function Arrange({
           ];
           return (
             <li key={it.id} className="flex items-center gap-2 py-1 ps-4 pe-1">
-              <span className={`${it.icon} size-5 shrink-0 text-base-content/70`} />
+              {it.photoId ? <img src={api.thumbnailUrl(it.photoId)} alt="" className="size-7 shrink-0 rounded-selector object-cover" /> : <span className={`${it.icon} size-5 shrink-0 text-base-content/70`} />}
               <span className="min-w-0 flex-1 break-words text-base-content">{it.name}</span>
               <span className="flex shrink-0">
                 {buttons.map((b) => (

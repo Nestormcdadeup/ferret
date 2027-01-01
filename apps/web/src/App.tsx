@@ -20,6 +20,7 @@ import { isBookBarcode, looksLikeQuestion } from "@ferret/shared/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "./lib/api";
+import { PlaceIcon, thingIcon } from "./PlaceIcon";
 import { authClient, passkeysSupported, useCanEdit, signOut } from "./lib/auth";
 import { findLocation, usePlaces, trailTo } from "./lib/places";
 import { type Route, addedHref, scanRoomHref, walkthroughHref, HOME_HREF, ITEMS_HREF, PLACES_HREF, itemHref, placeHref, categoryHref } from "./lib/route";
@@ -84,7 +85,7 @@ function ArrangePlace({ locationId, householdId, arranged, onDone, onCancel }: {
   if (!all.data) return <span className="loading loading-spinner text-primary mx-auto my-6" />;
   return (
     <Arrange
-      things={all.data.data.filter((it) => it.locationId === locationId).map((it) => ({ id: it.id, name: it.name, icon: it.isContainer ? "icon-[tabler--package]" : "icon-[tabler--box]" }))}
+      things={all.data.data.filter((it) => it.locationId === locationId).map((it) => ({ id: it.id, name: it.name, icon: thingIcon(it) }))}
       save={(ids) => api.arrangeContents({ locationId }, ids)}
       undo={arranged ? t`Latest changes first again` : null}
       onDone={onDone}
@@ -1548,7 +1549,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
             {/* Stays under the bar while the list scrolls, like a box's (Boxes.tsx): which shelf this is, and what it's in. */}
             {view.name === "place" && !query && place && (place.node.children.length > 0 || Boolean(items.data?.data.length)) && (
               <div className="sticky top-(--bar-height) z-[5] -mx-4 flex min-h-9 items-center gap-2 bg-base-200/95 px-4 py-1.5 backdrop-blur-md">
-                <span className="icon-[tabler--map-pin] size-5 shrink-0 text-primary" />
+                <PlaceIcon node={place.node} className="size-5 text-primary" />
                 <h2 className="min-w-0 flex-1 font-semibold break-words text-base-content">
                   {placeAbove ? (
                     <Trans>

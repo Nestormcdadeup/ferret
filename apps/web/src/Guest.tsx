@@ -12,6 +12,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { insideText } from "./lib/words";
+import { boxIcon, placeIcon } from "./PlaceIcon";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Logo } from "./AuthLayout";
 import { api } from "./lib/api";
@@ -134,6 +135,7 @@ function Contents({ view: v, at, base, photoUrl }: { view: GuestView; at?: strin
     <Row
       key={it.id}
       it={it}
+      contents={it.box ? count(it.id) : 0}
       photo={it.photoId ? photoUrl(it.photoId) : null}
       where={showWhere ? it.where : null}
       note={it.box ? inside(it.id) : null}
@@ -201,7 +203,7 @@ function Contents({ view: v, at, base, photoUrl }: { view: GuestView; at?: strin
           {(searching ? foundPlaces : places).map((p) => (
             <li key={p.id}>
               <a href={href(p.id)} onClick={() => go(null)} className="flex min-h-14 items-center gap-4 px-4 py-3 hover:bg-base-200/60">
-                <span className="icon-[tabler--map-pin] size-6 shrink-0 text-primary" />
+                <span className={`${placeIcon(p, true)} size-6 shrink-0 text-primary`} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium break-words text-base-content">{p.name}</span>
                   <span className="block text-sm text-base-content/80">{inside(p.id)}</span>
@@ -248,14 +250,14 @@ function Group({ title, show, children }: { title: string; show: boolean; childr
 
 const Chevron = () => <span className="icon-[tabler--chevron-right] size-5 shrink-0 text-base-content/70 rtl:rotate-180" aria-hidden="true" />;
 
-function Row({ it, photo, where, note, href, onGo, marked }: { it: Thing; photo: string | null; where: string | null; note: string | null; href?: string; onGo?: () => void; marked?: React.Ref<HTMLLIElement> }) {
+function Row({ it, contents, photo, where, note, href, onGo, marked }: { it: Thing; /** A box: how many things this guest sees in it — never a hint that something is hidden. */ contents: number; photo: string | null; where: string | null; note: string | null; href?: string; onGo?: () => void; marked?: React.Ref<HTMLLIElement> }) {
   const body = (
     <>
       {photo ? (
         <img src={photo} alt="" loading="lazy" className="size-20 shrink-0 rounded-field object-cover" />
       ) : (
         <span className="flex size-20 shrink-0 items-center justify-center rounded-field bg-base-200 text-base-content/40">
-          <span className={`${it.box ? "icon-[tabler--package]" : "icon-[tabler--box]"} size-7`} />
+          <span className={`${it.box ? boxIcon({ ...it, contents }) : "icon-[tabler--box]"} size-7`} />
         </span>
       )}
       <span className="min-w-0 flex-1">

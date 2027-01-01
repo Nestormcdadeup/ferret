@@ -15,6 +15,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { ReadLabel } from "./ReadLabel";
 import { api } from "./lib/api";
+import { boxIcon, ContainerTypeField, OwnIconField } from "./PlaceIcon";
 import { CategoryPicker, CustomFieldInputs, flattenCategories, TagInput, useCategories } from "./Catalog";
 import { mergeFields, TemplatePicker, useTemplates } from "./Templates";
 import { CollectionFields, type InCollection } from "./Collections";
@@ -103,6 +104,8 @@ export function ItemEditor({
   const [keptIn, setKeptIn] = useState<string | null>(copy ? null : (item.locationId ?? null));
   const [box, setBox] = useState<Choice | null>(!copy && item.container ? { id: item.container.id, label: item.container.name } : null);
   const [isBox, setIsBox] = useState(item.isContainer);
+  const [containerType, setContainerType] = useState(item.containerType ?? null);
+  const [containerIcon, setContainerIcon] = useState(item.containerIcon ?? null);
   // Kept in by scanning the shelf's (or box's) QR label.
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -207,6 +210,8 @@ export function ItemEditor({
       // In a box, it's wherever the box is (the server keeps that in step).
       ...(box ? { containerItemId: box.id } : { containerItemId: null, locationId: text("locationId") }),
       isContainer: isBox,
+      containerType: isBox ? containerType : null,
+      containerIcon: isBox ? containerIcon : null,
       favorite: f.get("favorite") === "on",
       guestNote: text("guestNote"),
       hiddenFromGuests: f.get("hiddenFromGuests") === "on",
@@ -447,6 +452,12 @@ export function ItemEditor({
               <span className="text-sm text-base-content/70">Other things can go in it, and it can have a QR label.</span></Trans>
             </span>
           </label>
+          {isBox && (
+            <div className="space-y-2">
+              <ContainerTypeField name={item.name} value={containerType} onChange={setContainerType} />
+              <OwnIconField value={containerIcon} onChange={setContainerIcon} typeIcon={boxIcon({ containerType, contents: item.contents })} />
+            </div>
+          )}
         </div>
 
         {(save.isError || remove.isError) && (

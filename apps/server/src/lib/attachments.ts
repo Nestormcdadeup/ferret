@@ -18,7 +18,7 @@ import { PHOTO_ORDER } from "./photo-order";
 import { photoTakenOn } from "./exif-date";
 import { todayFor } from "./household-time";
 import { sniffContentType } from "./sniff";
-import { inList } from "./sql";
+import { batch, inList } from "./sql";
 import { fileTextSearch, refreshFileSearch } from "./fulltext";
 
 export const attachmentFields = {
@@ -164,17 +164,37 @@ export async function removeFilesOf(v: Caller, owner: { propertyId: string } | {
   await v.db.update(attachment).set({ deletedAt: at }).where(and(eq(attachment.householdId, v.householdId), which, isNull(attachment.deletedAt)));
 }
 
-/** Makes a photo its item's main photo — its picture in lists, first on its page. */
-export async function setMainPhoto(v: Caller, attachmentId: string) {
+/** A photo of a thing or a place that's there, with what it's of. */
+async function photoOf(v: Caller, attachmentId: string) {
   const [row] = await v.db
-    .select({ id: attachment.id, itemId: attachment.itemId, filename: attachment.filename, name: item.name })
+    .select({ id: attachment.id, itemId: attachment.itemId, locationId: attachment.locationId, filename: attachment.filename, name: sql<string>`coalesce(${item.name}, ${location.name})` })
     .from(attachment)
-    .innerJoin(item, eq(item.id, attachment.itemId))
-    .where(and(eq(attachment.id, attachmentId), eq(attachment.householdId, v.householdId), eq(attachment.kind, "photo"), isNull(attachment.deletedAt)));
+    .leftJoin(item, eq(item.id, attachment.itemId))
+    .leftJoin(location, eq(location.id, attachment.locationId))
+    .where(and(eq(attachment.id, attachmentId), eq(attachment.householdId, v.householdId), eq(attachment.kind, "photo"), isNull(attachment.deletedAt), or(isNotNull(attachment.itemId), isNotNull(attachment.locationId))));
   if (!row) throw new HTTPException(404, { message: "Photo not found" });
-  await v.db.update(attachment).set({ mainAt: new Date() }).where(eq(attachment.id, row.id));
-  await logActivity(v, "attachment.main", row.id, `Made ${row.filename} the main photo of ${row.name}`, row.itemId);
-  return { id: row.id, itemId: row.itemId };
+  return row;
+}
+
+/** Every photo of a place, none of them its picture. */
+const noPicture = (v: Caller, locationId: string) =>
+  v.db.update(attachment).set({ mainAt: null }).where(and(eq(attachment.householdId, v.householdId), eq(attachment.locationId, locationId), isNotNull(attachment.mainAt)));
+
+/** Makes a photo its item's main photo — its picture in lists, first on its page — or a place's picture, instead of its icon. */
+export async function setMainPhoto(v: Caller, attachmentId: string) {
+  const row = await photoOf(v, attachmentId);
+  const chosen = v.db.update(attachment).set({ mainAt: new Date() }).where(and(eq(attachment.id, row.id), eq(attachment.householdId, v.householdId)));
+  // A place has one or none: with this one removed, it's back to its icon, not to one chosen before.
+  await batch(v.db, row.locationId ? [noPicture(v, row.locationId), chosen] : [chosen]);
+  await logActivity(v, "attachment.main", row.id, `Made ${row.filename} the ${row.locationId ? "picture" : "main photo"} of ${row.name}`, row.itemId);
+  return { id: row.id, itemId: row.itemId, locationId: row.locationId };
+}
+
+/** Not its main photo any more: a place shows its icon again, a thing its first photo. The photo stays. */
+export async function unsetMainPhoto(v: Caller, attachmentId: string) {
+  const row = await photoOf(v, attachmentId);
+  await v.db.update(attachment).set({ mainAt: null }).where(and(eq(attachment.id, row.id), eq(attachment.householdId, v.householdId)));
+  await logActivity(v, "attachment.main", row.id, `${row.filename} is no longer the ${row.locationId ? "picture" : "main photo"} of ${row.name}`, row.itemId);
 }
 
 /**

@@ -18,6 +18,7 @@ import { ItemRow } from "./ItemRow";
 import { MISSING_LABELS } from "./Overview";
 import { money } from "./lib/money";
 import { api } from "./lib/api";
+import { boxIcon, thingIcon } from "./PlaceIcon";
 import { type ExtraFilters, PlainWordsFilter } from "./PlainWordsFilter";
 import { useCanEdit } from "./lib/auth";
 import { ORIGIN_FILTER, itemOriginList } from "./lib/origin";
@@ -661,7 +662,7 @@ function Thumb({ item, className }: { item: ItemListing; className: string }) {
     <img src={api.thumbnailUrl(item.photoId)} alt="" loading="lazy" className={`rounded-box bg-base-300 shrink-0 object-cover ${className}`} />
   ) : (
     <span className={`rounded-box bg-base-200 text-base-content/40 flex shrink-0 items-center justify-center ${className}`}>
-      <span className={`${item.isContainer ? "icon-[tabler--package]" : "icon-[tabler--box]"} size-5`} />
+      <span className={`${thingIcon(item)} size-5`} />
     </span>
   );
 }
@@ -737,7 +738,7 @@ function QuickView(props: { householdId: string; item: ItemListing; onClose: () 
           <img src={api.attachmentUrl(item.photoId)} alt={item.name} className="aspect-4/3 w-full rounded-box bg-base-300 object-cover" />
         ) : (
           <div className="flex aspect-4/3 w-full items-center justify-center rounded-box bg-base-200 text-base-content/40">
-            <span className={`${item.isContainer ? "icon-[tabler--package]" : "icon-[tabler--photo-off]"} size-10`} />
+            <span className={`${item.isContainer ? boxIcon(item) : "icon-[tabler--photo-off]"} size-10`} />
           </div>
         )}
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">

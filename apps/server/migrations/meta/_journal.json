@@ -715,6 +715,13 @@
       "when": 1798491997868,
       "tag": "0101_moaning_serpent_society",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "6",
+      "when": 1798766779903,
+      "tag": "0102_burly_kabuki",
+      "breakpoints": true
     }
   ]
 }

@@ -362,7 +362,8 @@ export const api = {
   dismissRoomScan: (id: string) => request<void>(`/room-scans/${encodeURIComponent(id)}`, { method: "DELETE" }),
   uploadCrop,
   /** Makes a photo its item's main photo (its picture in lists). */
-  setMainPhoto: (id: string) => request<{ id: string; itemId: string }>(`/attachments/${encodeURIComponent(id)}/main`, { method: "POST" }),
+  setMainPhoto: (id: string) => request<{ id: string; itemId: string | null; locationId: string | null }>(`/attachments/${encodeURIComponent(id)}/main`, { method: "POST" }),
+  unsetMainPhoto: (id: string) => request<void>(`/attachments/${encodeURIComponent(id)}/main`, { method: "DELETE" }),
   overview: () => request<Overview>("/overview"),
   /** Recently viewed: the signed-in person's own (lib/recently-viewed.ts on the server). */
   recentlyViewed: (limit = 6) => request<{ data: ThingCard[] }>(`/recently-viewed?limit=${limit}`),

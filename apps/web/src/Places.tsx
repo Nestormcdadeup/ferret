@@ -9,8 +9,12 @@ import { TopBar } from "./Nav";
 import type { LocationNode, PlacesTree, PropertyInput } from "@ferret/shared";
 import { propertyTypes } from "@ferret/shared/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { api } from "./lib/api";
+import { OwnIconField, PictureField, type Picture, PLACE_TYPES, PlaceIcon, placeIcon, PlaceTypeField, savePicture } from "./PlaceIcon";
+import { SuggestTypesDialog } from "./SuggestTypes";
+import { insideText } from "./lib/words";
+import { filesKey } from "./Files";
 import { NameInput } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { PlacePicker } from "./Combobox";
@@ -28,6 +32,7 @@ type Property = PlacesTree["properties"][number];
 type Dialog =
   | { kind: "property"; property?: Property }
   | { kind: "location"; property: Property; parentId?: string; location?: LocationNode }
+  | { kind: "types" }
   | { kind: "starter"; propertyId: string };
 
 export const PROPERTY_TYPES: Record<(typeof propertyTypes)[number], { label: MessageDescriptor; icon: string }> = {
@@ -135,6 +140,7 @@ export function Places({ householdName, householdId }: { householdName: string; 
               {p.locations.length > 0 ? (
                 <Tree
                   nodes={p.locations}
+                  householdId={householdId}
                   canEdit={canEdit}
                   onAdd={(parentId) => setDialog({ kind: "location", property: p, parentId })}
                   onEdit={(location) => setDialog({ kind: "location", property: p, location })}
@@ -158,6 +164,13 @@ export function Places({ householdName, householdId }: { householdName: string; 
           </section>
         ))}
 
+        {canEdit && places.data?.properties.some((p) => p.locations.length > 0) && (
+          <button type="button" className="btn btn-text btn-sm self-center" onClick={() => setDialog({ kind: "types" })}>
+            <span className="icon-[tabler--icons] size-4" />
+            <Trans>Set types from names</Trans>
+          </button>
+        )}
+
         {places.data && places.data.unplacedItems > 0 && (
           <p className="text-base-content/70 text-center text-sm">
             <a href={missingHref("place")} className="link tap">
@@ -179,6 +192,7 @@ export function Places({ householdName, householdId }: { householdName: string; 
           }}
         />
       )}
+      {dialog?.kind === "types" && places.data && <SuggestTypesDialog tree={places.data} householdId={householdId} onClose={() => setDialog(null)} />}
       {dialog?.kind === "starter" && <StarterTasksDialog householdId={householdId} propertyId={dialog.propertyId} onClose={() => setDialog(null)} />}
       {dialog?.kind === "location" && (
         <LocationDialog {...dialog} householdId={householdId} onClose={() => setDialog(null)} onSaved={refresh} />
@@ -187,47 +201,58 @@ export function Places({ householdName, householdId }: { householdName: string; 
   );
 }
 
-/** Nested locations: indented with a guide line, each with its item count and actions. */
-function Tree(props: {
+interface TreeProps {
   nodes: LocationNode[];
+  householdId: string;
   onAdd: (parentId: string) => void;
   onEdit: (location: LocationNode) => void;
   onRemove: (location: LocationNode) => void;
   canEdit: boolean;
   nested?: boolean;
-}) {
+}
+
+/** Nested locations: indented with a guide line, each with its item count and actions. */
+function Tree(props: TreeProps) {
   return (
     <ul className={props.nested ? "ms-4 border-s border-base-content/15 ps-2" : ""} role={props.nested ? "group" : "tree"}>
       {props.nodes.map((n) => (
-        <li key={n.id} role="treeitem" aria-expanded={n.children.length ? true : undefined}>
-          <div className="flex items-center gap-1 rounded-field hover:bg-base-200">
-            <a href={placeHref(n.id)} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2">
-              <span className="icon-[tabler--door] text-base-content/70 size-5 shrink-0" />
-              <span className="truncate text-base-content">{n.name}</span>
-              {n.totalCount > 0 && (
-                <span className="badge badge-soft badge-primary badge-sm" title={countLabel(n)}>
-                  {n.totalCount === n.itemCount ? n.totalCount : t`${ph({ totalCount: n.totalCount })} (${ph({ itemCount: n.itemCount })} here)`}
-                </span>
-              )}
-            </a>
-            {props.canEdit && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-text btn-sm btn-circle"
-                  aria-label={t`Add a place inside ${ph({ name: n.name })}`}
-                  onClick={() => props.onAdd(n.id)}
-                >
-                  <span className="icon-[tabler--plus] size-4" />
-                </button>
-                <RowActions name={n.name} onEdit={() => props.onEdit(n)} onRemove={() => props.onRemove(n)} />
-              </>
-            )}
-          </div>
-          {n.children.length > 0 && <Tree {...props} nodes={n.children} nested />}
-        </li>
+        <Branch key={n.id} {...props} node={n} />
       ))}
     </ul>
+  );
+}
+
+function Branch({ node: n, ...props }: TreeProps & { node: LocationNode }) {
+  return (
+    <li role="treeitem" aria-expanded={n.children.length ? true : undefined}>
+      <div className="flex items-center gap-1 rounded-field hover:bg-base-200">
+        <a href={placeHref(n.id)} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2">
+          <PlaceIcon node={n} className="size-5 text-base-content/70" />
+          <span className="truncate text-base-content">{n.name}</span>
+          {n.totalCount > 0 ? (
+            <span className="badge badge-soft badge-primary badge-sm" title={countLabel(n)}>
+              {n.totalCount === n.itemCount ? n.totalCount : t`${ph({ totalCount: n.totalCount })} (${ph({ itemCount: n.itemCount })} here)`}
+            </span>
+          ) : (
+            n.type && PLACE_TYPES[n.type]?.used && <span className="sr-only">{insideText(0)}</span>
+          )}
+        </a>
+        {props.canEdit && (
+          <>
+            <button
+              type="button"
+              className="btn btn-text btn-sm btn-circle"
+              aria-label={t`Add a place inside ${ph({ name: n.name })}`}
+              onClick={() => props.onAdd(n.id)}
+            >
+              <span className="icon-[tabler--plus] size-4" />
+            </button>
+            <RowActions name={n.name} onEdit={() => props.onEdit(n)} onRemove={() => props.onRemove(n)} />
+          </>
+        )}
+      </div>
+      {n.children.length > 0 && <Tree {...props} nodes={n.children} nested />}
+    </li>
   );
 }
 
@@ -255,7 +280,7 @@ function RowActions({ name, onEdit, onRemove }: { name: string; onEdit: () => vo
   }
   return (
     <>
-      <button type="button" className="btn btn-text btn-sm btn-circle" aria-label={t`Rename or move ${name}`} onClick={onEdit}>
+      <button type="button" className="btn btn-text btn-sm btn-circle" aria-label={t`Edit or move ${name}`} onClick={onEdit}>
         <span className="icon-[tabler--pencil] size-4" />
       </button>
       <button type="button" className="btn btn-text btn-sm btn-circle" aria-label={t`Remove ${name}`} onClick={() => setConfirming(true)}>
@@ -376,12 +401,23 @@ export function LocationDialog(props: {
   const [parent, setParent] = useState<string | null>(
     (location ? parentOf(property.locations, location.id) : props.parentId) ?? null,
   );
+  const [name, setName] = useState(location?.name ?? "");
+  const [type, setType] = useState(location?.type ?? null);
+  const [icon, setIcon] = useState(location?.icon ?? null);
+  const [picture, setPicture] = useState<Picture>(location?.photoId ?? null);
+  const made = useRef<string | null>(null); // added, but its picture failed: Add again doesn't add it twice
+  const qc = useQueryClient();
   const save = useMutation({
-    mutationFn: (input: { name: string; parentId: string | null }) =>
-      location ? api.updateLocation(location.id, input) : api.createLocation({ ...input, propertyId: property.id }),
-    onSuccess: () => {
+    mutationFn: async (input: { name: string; parentId: string | null }) => {
+      const id = location?.id ?? made.current;
+      if (id) await api.updateLocation(id, { ...input, type, icon });
+      else made.current = (await api.createLocation({ ...input, type, icon, propertyId: property.id })).id;
+      await savePicture(id ?? made.current!, location?.photoId ?? null, picture);
+    },
+    onSuccess: () => onClose(),
+    onSettled: () => {
       props.onSaved();
-      onClose();
+      void qc.invalidateQueries({ queryKey: filesKey(props.householdId) });
     },
   });
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -407,6 +443,7 @@ export function LocationDialog(props: {
               id="location-name"
               placeholder={parent ? t`e.g. Top shelf` : t`e.g. Garage`}
               defaultValue={location?.name}
+              onChange={(e) => setName(e.target.value)}
               maxLength={120}
               required
               autoFocus
@@ -423,6 +460,9 @@ export function LocationDialog(props: {
             propertyId={property.id}
             skip={location?.id}
           />
+          <PlaceTypeField name={name} value={type} onChange={setType} />
+          <OwnIconField value={icon} onChange={setIcon} typeIcon={placeIcon({ type }, true)} />
+          <PictureField householdId={props.householdId} locationId={location?.id} value={picture} onChange={setPicture} />
         </div>
         <DialogFooter error={save.error?.message} busy={save.isPending} submit={location ? t`Save` : t`Add`} onCancel={onClose} />
       </form>

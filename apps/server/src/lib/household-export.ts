@@ -261,6 +261,10 @@ export async function householdData(v: Caller, root: string, householdName: stri
       parentId: p.parentId,
       name: p.name,
       path: placePath(p.id),
+      /** What it is (shelf, closet…) and an icon chosen for it; `picture`: the id of its photo shown instead. */
+      type: p.type,
+      icon: p.icon,
+      picture: files.filter((f) => f.locationId === p.id && f.mainAt).sort((a, b) => +b.mainAt! - +a.mainAt!)[0]?.id ?? null,
       notes: p.notes,
       /** The ids of the places in it, and of the things kept right here, in the order they were put in (null: not arranged). */
       placesOrder: p.placesOrder?.filter((id) => placeById.has(id)) ?? null,
@@ -366,6 +370,8 @@ export async function householdData(v: Caller, root: string, householdName: stri
       placeId: placeById.has(i.locationId ?? "") ? i.locationId : null,
       place: placePath(i.locationId),
       isBox: i.isContainer,
+      boxType: i.containerType,
+      boxIcon: i.containerIcon,
       inBoxId: i.containerItemId && itemIds.has(i.containerItemId) ? i.containerItemId : null,
       tags: itemTags.filter((t) => t.itemId === i.id).map((t) => tagName.get(t.tagId)).filter(Boolean),
       customFields: i.customFields ?? {},

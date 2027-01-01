@@ -45,7 +45,8 @@ export function FilesSection({
   const own = useRef<HTMLInputElement>(null);
   const picker = given ?? own;
   const [viewing, setViewing] = useState<number | null>(null);
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: ["attachments", householdId] })]);
+  // A place's picture is one of its photos: removed, it's back to its icon.
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: key }), ...(of.locationId ? [qc.invalidateQueries({ queryKey: ["places", householdId] })] : []), qc.invalidateQueries({ queryKey: ["attachments", householdId] })]);
   const add = useMutation({
     mutationFn: async (picked: File[]) => {
       for (const f of picked) await api.uploadFile(of, f, f.type.startsWith("image/") ? "photo" : "document");

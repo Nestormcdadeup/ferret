@@ -133,7 +133,10 @@ html.in-ferret-app body {
 @source "../node_modules/flyonui/dist/index.js";
 
 /* Tabler icons as classes, e.g. <span class="icon-[tabler--camera] size-5"></span> (FlyonUI's icon set). */
-@plugin "@iconify/tailwind4";
+@plugin "@iconify/tailwind4" {
+  /* Ours, for what Tabler has no icon of (PlaceIcon.tsx): icon-[ferret--shelf-empty]… */
+  icon-sets: from-json(ferret, "./src/icons/ferret.json");
+}
 
 /* Printing: US Letter with margins (the insurance report). Label sheets set margin 0 while open (Labels.tsx). */
 @page {

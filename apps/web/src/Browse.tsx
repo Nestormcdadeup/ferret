@@ -8,6 +8,7 @@ import type { ItemListing, LocationNode, PlacesTree } from "@ferret/shared";
 import { useState } from "react";
 import { Arrange, ArrangeButton } from "./Arrange";
 import { api } from "./lib/api";
+import { PlaceIcon, placeIcon } from "./PlaceIcon";
 import { countLabel, trailTo, usePlaces } from "./lib/places";
 import { itemHref, placeHref, PLACES_HREF, propertyHref, missingHref } from "./lib/route";
 import { money } from "./lib/money";
@@ -116,7 +117,7 @@ function RoomTile({ node: n }: { node: LocationNode }) {
   return (
     <a href={placeHref(n.id)} className="flex min-h-11 flex-col gap-0.5 rounded-field bg-base-200/60 px-3 py-2.5 transition-colors hover:bg-base-200">
       <span className="flex items-center gap-2">
-        <span className="icon-[tabler--door] size-4 shrink-0 text-primary" />
+        <PlaceIcon node={n} className="size-4 text-primary" photo="size-6" />
         <span className="min-w-0 flex-1 truncate font-medium text-base-content">{n.name}</span>
         {sum.valueCents > 0 && <span className="shrink-0 text-sm font-medium text-base-content">{money(sum.valueCents)}</span>}
       </span>
@@ -165,7 +166,7 @@ export function PlaceTiles({ nodes, title, holder, arranged, canEdit, onArranged
       </div>
       {arranging && (
         <Arrange
-          things={nodes.map((n) => ({ id: n.id, name: n.name, icon: "icon-[tabler--door]" }))}
+          things={nodes.map((n) => ({ id: n.id, name: n.name, icon: placeIcon(n, n.totalCount > 0), photoId: n.photoId }))}
           save={(ids) => api.arrangePlaces(holder, ids)}
           undo={arranged ? t`By name again` : null}
           onDone={async () => (await onArranged(), setArranging(false))}
@@ -178,7 +179,9 @@ export function PlaceTiles({ nodes, title, holder, arranged, canEdit, onArranged
           return (
             <a key={n.id} href={placeHref(n.id)} className="card shadow-none transition-colors hover:bg-base-100/70">
               <div className="card-body gap-1 p-4">
-                <span className="icon-[tabler--door] mb-1 size-6 text-primary" />
+                <span className="mb-1 flex h-10 items-center">
+                  <PlaceIcon node={n} className="size-6 text-primary" photo="size-10" />
+                </span>
                 <h3 className="truncate font-medium text-base-content">{n.name}</h3>
                 <p className="text-sm text-base-content/70">{countLabel(n)}</p>
                 {sum.valueCents > 0 && <p className="text-sm font-medium text-base-content">{money(sum.valueCents)}</p>}

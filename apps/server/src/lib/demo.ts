@@ -13,7 +13,7 @@
  * - A daily AI budget (DEMO_AI_PER_DAY calls, everyone together), and DEMO_PAUSED, the off switch.
  */
 import { deleteHouseholds } from "./deletion";
-import { addDays, collectionInput, itemInput, loanInput, locationInput, maintenanceInput, propertyInput, providerInput, today } from "@ferret/shared";
+import { addDays, collectionInput, guessContainerType, guessPlaceType, itemInput, loanInput, locationInput, maintenanceInput, propertyInput, providerInput, today } from "@ferret/shared";
 import { and, eq, like, lt, sql } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
@@ -129,7 +129,7 @@ async function plantHousehold(p: DemoParts, demoId: string) {
   const places = new Map<string, string>();
   for (const path of DEMO_PLACES) {
     const [parent, name] = path.includes("/") ? path.split("/") : [undefined, path];
-    const row = await createLocation(v, locationInput.parse({ propertyId: home.id, parentId: parent ? places.get(parent) : null, name }));
+    const row = await createLocation(v, locationInput.parse({ propertyId: home.id, parentId: parent ? places.get(parent) : null, name, type: guessPlaceType(name) }));
     places.set(path, row.id);
   }
 
@@ -164,6 +164,7 @@ async function plantHousehold(p: DemoParts, demoId: string) {
         purchasePriceCents: d.priceCents,
         valueCents: d.valueCents,
         isContainer: d.isContainer,
+        containerType: d.isContainer ? guessContainerType(d.name) : undefined,
         locationId: d.inBox || d.wanted ? undefined : places.get(d.place),
         wanted: d.wanted,
         collectionId: d.series ? series.get(d.series.name) : undefined,

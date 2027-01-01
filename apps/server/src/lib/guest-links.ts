@@ -346,7 +346,7 @@ async function thingsShown(v: Caller, g: Shown) {
   }
   if (g.collectionId) where.push(eq(item.collectionId, g.collectionId));
   const rows = await v.db
-    .select({ ...thing, isContainer: item.isContainer, guestNote: item.guestNote, order: item.contentsOrder, quantity: item.quantity, brand: item.brand, model: item.model, customFields: item.customFields })
+    .select({ ...thing, isContainer: item.isContainer, containerType: item.containerType, containerIcon: item.containerIcon, guestNote: item.guestNote, order: item.contentsOrder, quantity: item.quantity, brand: item.brand, model: item.model, customFields: item.customFields })
     .from(item)
     .where(and(...where))
     // A collection in its own order (volumes), then by name.
@@ -409,12 +409,12 @@ export async function guestView(v: Caller, g: Shown): Promise<GuestView> {
   };
   // Level by level: each thing is in the nearest box guests see, else its place; a place is in the one around it.
   const shown = new Set(ids);
-  const levels = new Map<string, { id: string; name: string; in: string | null }>();
+  const levels = new Map<string, NonNullable<GuestView["places"]>[number]>();
   const placeIn = (locationId: string | null): string | null => {
     const at = placeById.get(locationId ?? "");
     if (!at || at.id === g.locationId || g.itemId) return null;
     if (!levels.has(at.id)) {
-      const level = { id: at.id, name: at.name, in: null as string | null };
+      const level = { id: at.id, name: at.name, in: null as string | null, ...(at.type && { type: at.type }), ...(at.icon && { icon: at.icon }) };
       levels.set(at.id, level); // before going up, so a loop ends
       if (at.parentId) level.in = placeIn(at.parentId);
       else if (g.everything && properties.length > 1 && propertyName.has(at.propertyId)) {
@@ -440,7 +440,7 @@ export async function guestView(v: Caller, g: Shown): Promise<GuestView> {
     things: things.map((r) => ({
       id: r.id,
       name: r.name,
-      ...(!g.collectionId && { in: inside.get(r.id) ?? null, box: r.isContainer }),
+      ...(!g.collectionId && { in: inside.get(r.id) ?? null, box: r.isContainer, ...(r.containerType && { containerType: r.containerType }), ...(r.containerIcon && { containerIcon: r.containerIcon }) }),
       where: [...(g.itemId ? [] : pathTo(r.locationId)), ...r.boxes.map((b) => b.name).reverse()].join(" › ") || areaName,
       photoId: pictures.get(r.id)?.id ?? null,
       // Not where it belongs just now: packed or lent out, or nobody can find it. Not why, or who has it.

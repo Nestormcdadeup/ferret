@@ -45,7 +45,7 @@ export function PlaceMenu({
           return (
             <>
               <MenuButton icon="icon-[tabler--pencil]" onClick={show("edit")}>
-                <Trans>Rename or move…</Trans>
+                <Trans>Edit or move…</Trans>
               </MenuButton>
               <MenuButton icon="icon-[tabler--folder-plus]" onClick={show("add")}>
                 <Trans>Add a place inside…</Trans>

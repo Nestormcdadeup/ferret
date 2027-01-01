@@ -1,5 +1,6 @@
 import type { ItemListing, SearchHit } from "@ferret/shared";
 import { api } from "./lib/api";
+import { thingIcon } from "./PlaceIcon";
 import { itemHref } from "./lib/route";
 import { loanLine } from "./Loans";
 import { money } from "./lib/money";
@@ -31,7 +32,7 @@ export function ItemRow(props: { item: ItemListing; hit?: SearchHit; placeFrom?:
           />
         ) : (
           <span className="rounded-box bg-base-200 text-base-content/40 flex size-14 shrink-0 items-center justify-center">
-            <span className={`${item.isContainer ? "icon-[tabler--package]" : "icon-[tabler--box]"} size-6`} />
+            <span className={`${thingIcon(item)} size-6`} />
           </span>
         )}
         <span className="min-w-0 flex-1">

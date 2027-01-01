@@ -12,6 +12,7 @@ import { insideText } from "./lib/words";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { barcodeVariants, isProductBarcode } from "@ferret/shared/utils";
 import { api } from "./lib/api";
+import { boxIcon, thingIcon } from "./PlaceIcon";
 import { useCanEdit } from "./lib/auth";
 import { itemHref, printLabelsHref, scanRoomHref } from "./lib/route";
 import { useRoomScanOn } from "./lib/room-scan";
@@ -66,7 +67,7 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
     <section className="flex flex-col gap-3" aria-labelledby="box-contents">
       {/* Stays under the bar while the list scrolls: which box this is, and what it's in — a garage has several "Top Drawer". */}
       <div className="sticky top-15 z-[5] -mx-4 flex items-center gap-2 bg-base-200/95 px-4 py-1.5 backdrop-blur-md">
-        <span className="icon-[tabler--package] size-5 shrink-0 text-primary" />
+        <span className={`${boxIcon(box)} size-5 shrink-0 text-primary`} />
         <h2 id="box-contents" className="min-w-0 flex-1 font-semibold break-words text-base-content">
           {box.container ? (
             <Trans>
@@ -126,7 +127,7 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
 
       {arranging ? (
         <Arrange
-          things={list.map((it) => ({ id: it.id, name: it.name, icon: it.isContainer ? "icon-[tabler--package]" : "icon-[tabler--box]" }))}
+          things={list.map((it) => ({ id: it.id, name: it.name, icon: thingIcon(it) }))}
           save={(ids) => api.arrangeContents({ boxId: box.id }, ids)}
           undo={box.contentsOrder ? t`Latest changes first again` : null}
           onDone={async () => (await refresh(), setArranging(false))}
@@ -143,7 +144,7 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
                   <img src={api.thumbnailUrl(it.photoId)} alt="" loading="lazy" className="size-10 shrink-0 rounded-field object-cover" />
                 ) : (
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-base-200 text-base-content/40">
-                    <span className={`${it.isContainer ? "icon-[tabler--package]" : "icon-[tabler--box]"} size-5`} />
+                    <span className={`${thingIcon(it)} size-5`} />
                   </span>
                 )}
                 <span className="min-w-0">

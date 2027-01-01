@@ -127,7 +127,7 @@ export function itemFields({ item: it, locationPath, categoryPath, categoryField
     categoryPath && `Category: ${categoryPath}`,
     collectionName && `Collection: ${collectionName}${it.collectionLabel ? ` ${it.collectionLabel}` : it.collectionNumber != null ? ` #${it.collectionNumber} ${it.collectionNumber}` : ""}`,
     boxName && `In box: ${boxName}`,
-    it.isContainer && `Box${contents.length ? ` holding: ${contents.join(", ")}` : " (empty)"}`,
+    it.isContainer && `Box${it.containerType && it.containerType !== "box" && it.containerType !== "other" ? ` (${it.containerType})` : ""}${contents.length ? ` holding: ${contents.join(", ")}` : " (empty)"}`,
     labelCodes.length && `Label: ${labelCodes.join(", ")}`,
     tags.length && `Tags: ${tags.join(", ")}`,
     formats.length && `Also: ${formats.join(", ")}`,

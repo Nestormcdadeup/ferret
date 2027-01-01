@@ -10,6 +10,7 @@ import { PlacePicker } from "./Combobox";
 import { GoneDialog, useRefreshAll } from "./Gone";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
+import { thingIcon } from "./PlaceIcon";
 import { useCanEdit } from "./lib/auth";
 import { lastSeenText, whenAgo } from "./lib/last-scanned";
 import { itemHref, kitHref, MISPLACED_HREF, REVIEW_HREF, reviewHref } from "./lib/route";
@@ -55,7 +56,7 @@ function Thumb({ item }: { item: ItemListing }) {
     <img src={api.thumbnailUrl(item.photoId)} alt="" loading="lazy" className="size-12 shrink-0 rounded-field object-cover" />
   ) : (
     <span className="flex size-12 shrink-0 items-center justify-center rounded-field bg-base-200 text-base-content/40">
-      <span className={`${item.isContainer ? "icon-[tabler--package]" : "icon-[tabler--box]"} size-6`} />
+      <span className={`${thingIcon(item)} size-6`} />
     </span>
   );
 }

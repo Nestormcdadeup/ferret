@@ -274,6 +274,8 @@ export async function mergeItems(v: Caller, intoId: string, input: MergeInput) {
   if (links.length !== (into.links ?? []).length) patch.links = links;
   if (from.customFields) patch.customFields = { ...from.customFields, ...(into.customFields ?? {}) };
   if (from.isContainer && !into.isContainer) patch.isContainer = true;
+  if (from.isContainer && !into.containerType && from.containerType) patch.containerType = from.containerType;
+  if (from.isContainer && !into.containerIcon && from.containerIcon) patch.containerIcon = from.containerIcon;
 
   const name = (await updateItem(v, into.id, patch as ItemPatch, (n) => `Merged ${from.name} into ${n}`)).name;
 

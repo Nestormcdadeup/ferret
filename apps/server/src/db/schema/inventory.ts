@@ -5,7 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
-import type { SightingHow, SightingKind } from "@ferret/shared/utils";
+import type { ContainerType, PlaceIconName, PlaceType, SightingHow, SightingKind } from "@ferret/shared/utils";
 import type { CollectionSeriesLink, CardInfo, DashboardLayout, SetupGoal, ItemCard, ItemCollectible, ItemGraded, ItemSupport, ItemFuelEconomy, VideoHit, VehicleInfo, AiFill, AiFillSwitches, AlertEvent, HouseholdAutomations, AnalysisStatus, AttachmentAnalysis, CategoryField, CustomFieldValues, HaSnapshot, ItemLink, ItemOrigin, ProductInfo, ReviewOutcome, RoomScanCandidate, RoomScanStatus } from "@ferret/shared";
 import { invitation, oauthClient, organization, session, user } from "./auth";
 
@@ -64,7 +64,9 @@ export const location = sqliteTable(
       .references(() => property.id, { onDelete: "cascade" }),
     parentId: text("parent_id").references((): AnySQLiteColumn => location.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    icon: text("icon"),
+    /** What it is, for its icon (null: not said); `icon`: one chosen for it instead. Its picture is its photo with `mainAt`. */
+    type: text("type").$type<PlaceType>(),
+    icon: text("icon").$type<PlaceIconName>(),
     notes: text("notes"),
     /** The Home Assistant area it came from (or `floor:<id>` for a floor), so a re-import finds it again. */
     haAreaId: text("ha_area_id"),
@@ -213,6 +215,9 @@ export const item = sqliteTable(
     locationId: text("location_id").references(() => location.id, { onDelete: "set null" }),
     /** A box, bin or case: other items can go inside it (and it gets a QR label). */
     isContainer: integer("is_container", { mode: "boolean" }).notNull().default(false),
+    /** A box: what kind, and an icon chosen for it instead of its kind's. Null on anything else. */
+    containerType: text("container_type").$type<ContainerType>(),
+    containerIcon: text("container_icon").$type<PlaceIconName>(),
     /**
      * The box it's in. Its locationId then mirrors the box's (kept in step when
      * the box moves), so every "what's in the garage" query still works.
