@@ -468,6 +468,9 @@ export function ItemEditor({
               <span className="text-sm text-base-content/70">Other things can go in it, and it can have a QR label.</span></Trans>
             </span>
           </label>
+          <a href="/docs/guide/places-and-boxes.html#place-or-box" target="_blank" rel="noreferrer" className="tap link link-primary ms-14 inline-block text-sm">
+            <Trans>A place or a box?</Trans>
+          </a>
           {isBox && (
             <div className="space-y-2">
               <ContainerTypeField name={item.name} value={containerType} onChange={setContainerType} />

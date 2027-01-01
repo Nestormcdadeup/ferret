@@ -72,6 +72,21 @@ they're wherever the box is: move the box to the attic and everything in it move
 
 Box things up from an item's page (choose its box) or from the box (add what's in it).
 
+### A place or a box? {#place-or-box}
+
+Drawers, and furniture like a workbench or a tool chest, could be either, and both work. A rule of thumb: **if it stays put, make it a
+place. If you might move, lend, sell or put a value on it, make it a box.** A built-in workbench is a place; a rolling
+toolbox is a box, with its drawers as boxes inside it.
+
+What differs:
+
+- **A box** is also a thing you own. It can have a price, a warranty and a serial number, and be lent or sold. Move it
+  anywhere, into another box or to another property, and everything in it goes along.
+- **A place** is part of the building. It can be reviewed room by room, and have other places and boxes in it. It moves
+  only within its property, and can't go inside a box.
+
+Both can have a QR label, photos, a [guest link](./guest-links) and an order of their own.
+
 ## Putting things in order {#arrange}
 
 Shelves from top to bottom, box 1 before box 2, the drawers of a toolbox as they really are: tap **Arrange**, move things with
