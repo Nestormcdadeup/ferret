@@ -66,6 +66,9 @@ const CHOSEN: Record<PlaceIconName, Look> = {
   armchair: { label: msg`Armchair`, icon: "icon-[tabler--armchair]" },
   basement: { label: msg`Basement`, icon: "icon-[tabler--stairs-down]" },
   warehouse: { label: msg`Storage unit`, icon: "icon-[tabler--building-warehouse]" },
+  servers: { label: msg`Servers`, icon: "icon-[tabler--server-2]" },
+  games: { label: msg`Games`, icon: "icon-[tabler--device-gamepad-2]" },
+  hallway: { label: msg`Hallway`, icon: "icon-[ferret--hallway]" },
 };
 
 // `?.`: a phone still on an older version of the app may meet a type it doesn't know yet.

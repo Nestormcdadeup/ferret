@@ -24,6 +24,9 @@ In a long list, the name of the place or the box, and what it's in, stay at the 
 On **Places**, a room or shelf with boxes in it has an arrow in front of its name. Tap the arrow to list the boxes kept
 right there, and tap a box to open it. Tapping the name still opens the place.
 
+![Places, with the arrow in front of Garage open: Box 1 and Camping bin listed under it, each with its own icon](/screenshots/places-boxes-light.webp){.shot .light-only}
+![Places, with the arrow in front of Garage open: Box 1 and Camping bin listed under it, each with its own icon](/screenshots/places-boxes-dark.webp){.shot .dark-only}
+
 ### Icons and pictures {#icons}
 
 A place has a door for an icon until you say what it is. Edit it (the pencil on **Places**, or **Edit or move…** in its
@@ -37,6 +40,9 @@ A place has a door for an icon until you say what it is. Edit it (the pencil on 
 
 Boxes have kinds too: box, bin, drawer, toolbox, case, bag, basket, suitcase, fridge or freezer. Edit the box and choose
 under **What kind**. A box with a photo shows its photo in lists.
+
+![Editing Workbench shelf: What it is, with Shelf chosen among room, closet, cabinet, drawer and the rest](/screenshots/place-types-light.webp){.shot .light-only}
+![Editing Workbench shelf: What it is, with Shelf chosen among room, closet, cabinet, drawer and the rest](/screenshots/place-types-dark.webp){.shot .dark-only}
 
 To do many at once, tap **Set types from names** at the bottom of **Places**. Ferret lists the places and boxes whose names
 say what they are (*Shelf 2*, *Blue bin*). Untick any that are wrong, then set the rest. It reads English names only, and

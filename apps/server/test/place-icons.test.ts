@@ -1,6 +1,8 @@
 /** What places and boxes are (their icon), a place's picture, and the boxes kept right in a place. */
 import type { GuestView, ItemListing, LocationNode, PlacesTree } from "@ferret/shared";
 import { guessContainerType, guessPlaceType } from "@ferret/shared/utils";
+import { readFileSync } from "node:fs";
+import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { photo, setup } from "./helpers";
 
@@ -34,6 +36,15 @@ describe("what a place is", () => {
     await send("PATCH", `/locations/${shelf.id}`, { type: null, icon: null });
     expect((await tree()).children[0]).not.toHaveProperty("icon");
     expect((await send("PATCH", `/locations/${shelf.id}`, { type: "spaceship" })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("loses an icon from when it was free text, which would refuse every edit, and keeps one from the list", async () => {
+    const { db, send, garage, shelf, tree } = await house();
+    await send("PATCH", `/locations/${shelf.id}`, { icon: "hallway" });
+    await db.run(sql`update location set icon = 'mdi:garage' where id = ${garage.id}`);
+    await db.run(sql.raw(readFileSync(new URL("../migrations/0103_old_place_icons.sql", import.meta.url), "utf8")));
+    expect(await tree()).not.toHaveProperty("icon");
+    expect((await tree()).children[0]!.icon).toBe("hallway");
   });
 
   it("shows a photo of it only once chosen, one at a time, and its icon again without it", async () => {

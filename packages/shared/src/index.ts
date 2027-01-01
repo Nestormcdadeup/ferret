@@ -1122,7 +1122,7 @@ export interface LocationNode {
   /** What all of those are worth, in cents. */
   totalValueCents: number;
   children: LocationNode[];
-  /** What it is, and an icon chosen for it, for how it's shown (lib/place-icon.ts in the web app). */
+  /** What it is, and an icon chosen for it, for how it's shown (PlaceIcon.tsx in the web app). */
   type?: PlaceType;
   icon?: PlaceIconName;
   /** The photo of it chosen as its picture (`/attachments/:id/thumbnail`). */

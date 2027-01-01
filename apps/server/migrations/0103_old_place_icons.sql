@@ -1,0 +1,2 @@
+-- A place's icon was free text and never shown. Now it's one of a list, so an old value would stop every edit of its place.
+UPDATE `location` SET `icon` = NULL WHERE `icon` IS NOT NULL AND `icon` NOT IN ('sofa', 'bed', 'bath', 'kitchen', 'laundry', 'desk', 'tv', 'nursery', 'gym', 'books', 'workshop', 'bike', 'music', 'art', 'plants', 'camping', 'pool', 'grill', 'armchair', 'basement', 'warehouse', 'servers', 'games', 'hallway');

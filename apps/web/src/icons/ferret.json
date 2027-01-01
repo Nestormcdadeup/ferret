@@ -68,6 +68,9 @@
     },
     "fridge-used": {
       "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM5 10h14M9 13v3M9 6v1\"/><path fill=\"currentColor\" d=\"M11.8 12.5h4.4v5.5h-4.4z\"/>"
+    },
+    "hallway": {
+      "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M4 21v-17a1 1 0 0 1 1 -1h14a1 1 0 0 1 1 1v17M4 3.5l5 4.5M20 3.5l-5 4.5M9 17v-9h6v9M4 21l5 -4h6l5 4\"/></g>"
     }
   }
 }

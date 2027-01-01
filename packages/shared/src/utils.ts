@@ -17,7 +17,7 @@ export type ContainerType = (typeof containerTypes)[number];
 /** Icons a person can choose for one place or box instead of its type's. */
 export const placeIcons = [
   "sofa", "bed", "bath", "kitchen", "laundry", "desk", "tv", "nursery", "gym", "books", "workshop",
-  "bike", "music", "art", "plants", "camping", "pool", "grill", "armchair", "basement", "warehouse",
+  "bike", "music", "art", "plants", "camping", "pool", "grill", "armchair", "basement", "warehouse", "servers", "games", "hallway",
 ] as const;
 export type PlaceIconName = (typeof placeIcons)[number];
 
