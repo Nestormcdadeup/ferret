@@ -1,4 +1,4 @@
-/** What places and boxes are (their icon), and a place's picture. */
+/** What places and boxes are (their icon), a place's picture, and the boxes kept right in a place. */
 import type { GuestView, ItemListing, LocationNode, PlacesTree } from "@ferret/shared";
 import { guessContainerType, guessPlaceType } from "@ferret/shared/utils";
 import { describe, expect, it } from "vitest";
@@ -25,7 +25,7 @@ async function house() {
 describe("what a place is", () => {
   it("has a type and an icon of its own, both taken off again", async () => {
     const { send, shelf, tree } = await house();
-    expect(await tree()).toMatchObject({ type: "garage" });
+    expect(await tree()).toMatchObject({ type: "garage", boxCount: 0 });
     expect((await tree()).children[0]).not.toHaveProperty("type");
     expect((await send("PATCH", `/locations/${shelf.id}`, { type: "shelf", icon: "bike" })).status).toBe(200);
     expect((await tree()).children[0]).toMatchObject({ name: "Shelf 1", type: "shelf", icon: "bike" });
@@ -87,7 +87,23 @@ describe("what a box is", () => {
   });
 });
 
-describe("what guests see", () => {
+describe("the boxes in a place", () => {
+  it("counts and lists the ones right there: not on its shelves, in other boxes, wanted or gone", async () => {
+    const { ann, send, garage, shelf, tree } = await house();
+    const red = await ann.addItem({ name: "Red box", isContainer: true, locationId: garage.id });
+    await ann.addItem({ name: "Small box", isContainer: true, containerItemId: red.id });
+    await ann.addItem({ name: "Drill", locationId: garage.id });
+    await ann.addItem({ name: "Wanted box", isContainer: true, locationId: garage.id, wanted: true });
+    const sold = await ann.addItem({ name: "Sold box", isContainer: true, locationId: garage.id });
+    await send("PATCH", `/items/${sold.id}`, { disposition: "sold" });
+    await ann.addItem({ name: "Shelf box", isContainer: true, locationId: shelf.id });
+    const t = await tree();
+    expect([t.boxCount, t.children[0]!.boxCount]).toEqual([1, 1]);
+    const list = async (q: string) => ((await (await send("GET", `/items?locationId=${garage.id}&boxes=true&topLevel=true${q}`)).json()) as { data: ItemListing[] }).data.map((i) => i.name).sort();
+    expect(await list("&here=true")).toEqual(["Red box"]);
+    expect(await list("")).toEqual(["Red box", "Shelf box"]);
+  });
+
   it("tells guests what a place and a box are, never a place's picture or that something's hidden in one", async () => {
     const { ann, app, send, garage, shelf, add, picture } = await house();
     await send("PATCH", `/locations/${shelf.id}`, { type: "shelf", icon: "books" });

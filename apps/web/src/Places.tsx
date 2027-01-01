@@ -8,10 +8,10 @@ import { StarterTasksDialog } from "./StarterTasks";
 import { TopBar } from "./Nav";
 import type { LocationNode, PlacesTree, PropertyInput } from "@ferret/shared";
 import { propertyTypes } from "@ferret/shared/utils";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { api } from "./lib/api";
-import { OwnIconField, PictureField, type Picture, PLACE_TYPES, PlaceIcon, placeIcon, PlaceTypeField, savePicture } from "./PlaceIcon";
+import { boxIcon, OwnIconField, PictureField, type Picture, PLACE_TYPES, PlaceIcon, placeIcon, PlaceTypeField, savePicture } from "./PlaceIcon";
 import { SuggestTypesDialog } from "./SuggestTypes";
 import { insideText } from "./lib/words";
 import { filesKey } from "./Files";
@@ -19,7 +19,7 @@ import { NameInput } from "./NameField";
 import { useCanEdit } from "./lib/auth";
 import { PlacePicker } from "./Combobox";
 import { countLabel, findLocation, placesKey, usePlaces } from "./lib/places";
-import { missingHref, placeHref, propertyHref } from "./lib/route";
+import { itemHref, missingHref, placeHref, propertyHref } from "./lib/route";
 import { DialogActions, Modal } from "./Modal";
 import { currencySymbol, toCents, centsToInput } from "./lib/money";
 import { t, ph, plural, msg } from "@lingui/core/macro";
@@ -209,24 +209,46 @@ interface TreeProps {
   onRemove: (location: LocationNode) => void;
   canEdit: boolean;
   nested?: boolean;
+  /** Past the arrows of the places around it, when they have any. */
+  indent?: string;
 }
 
-/** Nested locations: indented with a guide line, each with its item count and actions. */
+/** Nested locations: indented with a guide line, each with its item count and actions, and an arrow where boxes are kept. */
 function Tree(props: TreeProps) {
+  // Names line up: with an arrow on one, the others keep its room.
+  const arrows = props.nodes.some((n) => n.boxCount > 0);
   return (
-    <ul className={props.nested ? "ms-4 border-s border-base-content/15 ps-2" : ""} role={props.nested ? "group" : "tree"}>
+    <ul className={props.nested ? `${props.indent ?? "ms-4"} border-s border-base-content/15 ps-2` : ""} role={props.nested ? "group" : "tree"}>
       {props.nodes.map((n) => (
-        <Branch key={n.id} {...props} node={n} />
+        <Branch key={n.id} {...props} node={n} arrows={arrows} />
       ))}
     </ul>
   );
 }
 
-function Branch({ node: n, ...props }: TreeProps & { node: LocationNode }) {
+function Branch({ node: n, arrows, ...props }: TreeProps & { node: LocationNode; arrows: boolean }) {
+  const [open, setOpen] = useState(false); // its boxes; the places in it always show
+  const boxes = useId();
+  const showing = open && n.boxCount > 0;
   return (
     <li role="treeitem" aria-expanded={n.children.length ? true : undefined}>
       <div className="flex items-center gap-1 rounded-field hover:bg-base-200">
-        <a href={placeHref(n.id)} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2">
+        {n.boxCount > 0 ? (
+          <button
+            type="button"
+            className="btn btn-text btn-sm btn-square shrink-0"
+            aria-expanded={showing}
+            aria-controls={showing ? boxes : undefined}
+            aria-label={t`Boxes in ${ph({ name: n.name })}`}
+            title={plural(n.boxCount, { one: "# box here", other: "# boxes here" })}
+            onClick={() => setOpen(!open)}
+          >
+            <span className={`icon-[tabler--chevron-right] size-4 transition-transform ${showing ? "rotate-90" : "rtl:rotate-180"}`} />
+          </button>
+        ) : (
+          arrows && <span className="w-8 shrink-0" />
+        )}
+        <a href={placeHref(n.id)} className={`flex min-w-0 flex-1 items-center gap-2 py-2 pe-2 ${arrows ? "ps-1" : "ps-2"}`}>
           <PlaceIcon node={n} className="size-5 text-base-content/70" />
           <span className="truncate text-base-content">{n.name}</span>
           {n.totalCount > 0 ? (
@@ -251,8 +273,45 @@ function Branch({ node: n, ...props }: TreeProps & { node: LocationNode }) {
           </>
         )}
       </div>
-      {n.children.length > 0 && <Tree {...props} nodes={n.children} nested />}
+      {showing && <BoxesHere id={boxes} node={n} householdId={props.householdId} />}
+      {n.children.length > 0 && <Tree {...props} nodes={n.children} nested indent={arrows ? "ms-7" : "ms-4"} />}
     </li>
+  );
+}
+
+/** The boxes kept right in a place, each a tap away. One level: what's in a box is on its page. */
+function BoxesHere({ id, node, householdId }: { id: string; node: LocationNode; householdId: string }) {
+  const list = useQuery({
+    queryKey: ["items", householdId, "boxes-here", node.id],
+    // In the order someone arranged them, else by name.
+    queryFn: () => api.listItems("", { locationId: node.id, here: true, topLevel: true, boxes: true, limit: 200, ...(!node.thingsArranged && { sort: "name", dir: "asc" }) }),
+  });
+  const boxes = [...(list.data?.data ?? [])];
+  if (!node.thingsArranged) boxes.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })); // Box 2 before Box 10
+  const more = (list.data?.total ?? 0) - boxes.length;
+  return (
+    <div id={id} className="ms-9 mb-1 rounded-field bg-base-200/60">
+      {list.isPending && <span className="loading loading-spinner loading-sm my-2 text-primary" />}
+      {list.isError && <p className="py-2 text-sm text-error">{list.error.message}</p>}
+      <ul aria-label={t`Boxes in ${ph({ name: node.name })}`}>
+        {boxes.map((b) => (
+          <li key={b.id}>
+            <a href={itemHref(b.id)} className="flex min-h-11 items-center gap-2 rounded-field px-2 py-1.5 hover:bg-base-200">
+              <span className={`${boxIcon(b)} size-5 shrink-0 text-primary`} />
+              <span className="min-w-0 flex-1 truncate text-base-content">{b.name}</span>
+              <span className="shrink-0 text-xs text-base-content/70">{insideText(b.contents)}</span>
+            </a>
+          </li>
+        ))}
+        {more > 0 && (
+          <li>
+            <a href={placeHref(node.id)} className="link tap flex min-h-11 items-center px-2 text-sm">
+              {plural(more, { one: "And # more box", other: "And # more boxes" })}
+            </a>
+          </li>
+        )}
+      </ul>
+    </div>
   );
 }
 

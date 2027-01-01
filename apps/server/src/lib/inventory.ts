@@ -286,7 +286,7 @@ async function placePictures(v: Caller) {
 
 /** Every property with its locations as a tree, and how many items each holds. */
 export async function locationTree(v: Caller): Promise<PlacesTree> {
-  const [properties, locations, counts, pictures] = await Promise.all([
+  const [properties, locations, counts, boxCounts, pictures] = await Promise.all([
     listProperties(v),
     listLocations(v),
     v.db
@@ -298,8 +298,14 @@ export async function locationTree(v: Caller): Promise<PlacesTree> {
       .from(item)
       .where(itemScope(v))
       .groupBy(item.locationId),
+    v.db
+      .select({ locationId: item.locationId, n: count() })
+      .from(item)
+      .where(itemScope(v, { boxes: true, topLevel: true }))
+      .groupBy(item.locationId),
     placePictures(v),
   ]);
+  const boxesAt = new Map(boxCounts.map((r) => [r.locationId, r.n]));
   const itemsAt = new Map(counts.map((r) => [r.locationId, r.n]));
   const valueAt = new Map(counts.map((r) => [r.locationId, Number(r.cents)]));
   const build = (propertyId: string, parentId: string | null, prefix: string, order: string[] | null): LocationNode[] =>
@@ -320,6 +326,7 @@ export async function locationTree(v: Caller): Promise<PlacesTree> {
         totalCount: children.reduce((n, c) => n + c.totalCount, itemCount),
         totalValueCents: children.reduce((n, c) => n + c.totalValueCents, valueCents),
         children,
+        boxCount: boxesAt.get(l.id) ?? 0,
         ...(l.type && { type: l.type }),
         ...(l.icon && { icon: l.icon }),
         ...(pictures.has(l.id) && { photoId: pictures.get(l.id)! }),

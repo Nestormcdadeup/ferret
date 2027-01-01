@@ -19,6 +19,11 @@ and so on. **Places** shows the same counts beside each place.
 In a long list, the name of the place or the box, and what it's in, stay at the top while you scroll: *Kept in Rack › Shelf 2*,
 *Inside Rolling toolbox › Top Drawer*. Tap the first name to go up to it.
 
+### Going straight to a box
+
+On **Places**, a room or shelf with boxes in it has an arrow in front of its name. Tap the arrow to list the boxes kept
+right there, and tap a box to open it. Tapping the name still opens the place.
+
 ### Icons and pictures {#icons}
 
 A place has a door for an icon until you say what it is. Edit it (the pencil on **Places**, or **Edit or move…** in its

@@ -210,13 +210,13 @@ inventory.delete("/locations/:id", requireWriter, async (c) => {
 
 // ── Items ───────────────────────────────────────────────────────────────────
 inventory.get("/items", async (c) => {
-  const { q, locationId, barcode, missing, categoryId, tag, containerItemId, topLevel, boxes, gone, collectionId, wanted, judge, documents, origin, notScannedSince, notSeenSince, misplaced, minWorth, maxWorth, boughtFrom, boughtTo, fold, sort, dir, limit, offset } = listQuery.parse(c.req.query());
+  const { q, locationId, barcode, missing, categoryId, tag, containerItemId, topLevel, boxes, here, gone, collectionId, wanted, judge, documents, origin, notScannedSince, notSeenSince, misplaced, minWorth, maxWorth, boughtFrom, boughtTo, fold, sort, dir, limit, offset } = listQuery.parse(c.req.query());
   const v = callerOf(c);
   // A location or category includes everything nested inside it ("what's in the garage?").
   const tagged = tag ? await findTag(v, tag) : undefined;
   if (tag && !tagged) return c.json({ data: [], total: 0, limit, offset });
   const filter = {
-    locationIds: locationId ? await svc.descendants(v, locationId) : undefined,
+    locationIds: locationId ? (here === "true" ? [locationId] : await svc.descendants(v, locationId)) : undefined,
     categoryIds: categoryId ? await categoryDescendants(v, categoryId) : undefined,
     tagId: tagged?.id,
     containerItemId,

@@ -583,6 +583,8 @@ export const api = {
       containerItemId?: string;
       topLevel?: boolean;
       boxes?: boolean;
+      /** With locationId: only what's kept right there, not in the places inside it. */
+      here?: boolean;
       /** Things you no longer have (sold, given away, lost…), instead of what you have. */
       gone?: boolean;
       /** Things added this way (by Claude, from a spreadsheet…). */
@@ -623,6 +625,7 @@ export const api = {
     if (filter.containerItemId) params.set("containerItemId", filter.containerItemId);
     if (filter.topLevel) params.set("topLevel", "true");
     if (filter.boxes) params.set("boxes", "true");
+    if (filter.here) params.set("here", "true");
     if (q) params.set("q", q);
     if (filter.categoryId) params.set("categoryId", filter.categoryId);
     if (filter.tag) params.set("tag", filter.tag);

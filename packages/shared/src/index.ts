@@ -367,6 +367,8 @@ export const listQuery = z.object({
   containerItemId: z.string().optional(),
   /** "true": leave out things inside boxes (a room shows its boxes, not every box's contents). */
   topLevel: z.enum(["true", "false"]).optional(),
+  /** "true", with locationId: only what's kept right there, not in the places inside it. */
+  here: z.enum(["true", "false"]).optional(),
   /** "true": only boxes (for "put it in a box"). */
   boxes: z.enum(["true", "false"]).optional(),
   /** "only": things you no longer have (sold, given away, lost…) — otherwise they're left out. */
@@ -1125,6 +1127,8 @@ export interface LocationNode {
   icon?: PlaceIconName;
   /** The photo of it chosen as its picture (`/attachments/:id/thumbnail`). */
   photoId?: string;
+  /** Boxes kept right here (not ones inside other boxes). */
+  boxCount: number;
   /** Someone put its places, or the things kept right here, in an order of their own. */
   placesArranged?: true;
   thingsArranged?: true;
